@@ -92,6 +92,8 @@ export default function NotifyPrompt({ inline = false }: { inline?: boolean }) {
       await fetch("/api/push/test", { method: "POST" });
       setSt("on");
       setMsg("You're all set. We just sent you a test notification.");
+      // On the Next game tab the banner goes away once notifications are on.
+      if (!inline) setTimeout(() => setMsg(null), 4000);
     } catch (e) {
       setMsg(`Couldn't turn on notifications: ${(e as Error).message}`);
     } finally {
