@@ -32,3 +32,6 @@ export function playerName(id: string): string {
 export function isPlayer(id: unknown): id is PlayerId {
   return typeof id === "string" && PLAYERS.some((p) => p.id === id);
 }
+
+/** Known starting point for the guess-order rotation: game number (1 = season opener) and who went first. */
+export const ROTATION_ANCHOR = { gameNumber: 35, player: "lucas" as PlayerId };

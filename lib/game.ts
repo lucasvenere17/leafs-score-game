@@ -1,5 +1,5 @@
 // Guesses, results and points, built on the store and the NHL API.
-import { HIDE_UNTIL_LOCK, PLAYERS, type PlayerId } from "./config.ts";
+import { HIDE_UNTIL_LOCK, PLAYERS, ROTATION_ANCHOR, type PlayerId } from "./config.ts";
 import { getGame, getRecords, getSchedule, isFinal, type GameSnapshot, type ScheduleGame } from "./nhl.ts";
 import { KINDS, pointsFor, starterFor, toFinalResult, turnOrder, whoseTurn, windowStatus, type FinalResult, type Guess, type GuessKind, type WindowStatus } from "./rules.ts";
 import { getStore } from "./store.ts";
@@ -43,7 +43,10 @@ interface RotationAnchor {
 /** Who guesses first in this game. Rotates one place each regular-season game from the saved anchor. */
 export async function getStarter(gameId: number, schedule?: ScheduleGame[]): Promise<PlayerId> {
   const sched = (schedule ?? (await getSchedule())).slice().sort((a, b) => a.startTimeUTC.localeCompare(b.startTimeUTC));
-  const anchor = (await getStore().get<RotationAnchor>("rotation")) ?? { gameId: sched[0]?.id, player: PLAYERS[0].id };
+  const anchor = (await getStore().get<RotationAnchor>("rotation")) ?? {
+    gameId: sched[ROTATION_ANCHOR.gameNumber - 1]?.id ?? sched[0]?.id,
+    player: ROTATION_ANCHOR.player,
+  };
   const idx = sched.findIndex((g) => g.id === gameId);
   const aIdx = sched.findIndex((g) => g.id === anchor.gameId);
   if (idx < 0 || aIdx < 0) return anchor.player;
