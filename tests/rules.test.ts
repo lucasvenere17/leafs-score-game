@@ -127,8 +127,8 @@ test("strict turns, no duplicates in a round, skips count as a turn", () => {
   const skipped = { connie: g(3, 2), marc: { skipped: true as const, skippedBy: "lucas", at: "" } };
   assert.equal(whoseTurn(order, skipped), "lucas");
   assert.equal(turnProblem("pre", "lucas", g(4, 2), order, skipped), null);
-  // Connie can't change after Marc has gone
-  assert.match(turnProblem("pre", "connie", g(5, 2), order, { connie: g(3, 2), marc: g(4, 2) })!, /can't change/);
+  // Once submitted, a guess is locked in, even before the next person goes
+  assert.match(turnProblem("pre", "connie", g(5, 2), order, { connie: g(3, 2) })!, /locked in/);
 });
 
 test("OT picks can't repeat a player", () => {

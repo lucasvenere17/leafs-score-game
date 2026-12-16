@@ -21,10 +21,10 @@ const fmtGuess = (k: GuessKind, g: Guess | "hidden" | undefined) => {
 };
 
 const WINDOW_TEXT: Record<GuessKind, Partial<Record<WindowStatus, string>>> = {
-  pre: { open: "Guess the official final score. Locks at puck drop.", locked: "Locked at puck drop." },
+  pre: { open: "Guess the official final score. Open any time before puck drop. Once you submit, it’s locked in.", locked: "Locked at puck drop." },
   int2: {
     upcoming: "Opens at the 2nd intermission.",
-    open: "Guess the final again. You can reuse a 1st period score. Locks when the 3rd starts.",
+    open: "Guess the final again. You can reuse a 1st period score. Once you submit, it’s locked in.",
     locked: "Locked.",
   },
   ot: {
@@ -126,7 +126,7 @@ export default function GameLive({ gameId, initial }: { gameId: number; initial:
                 </p>
               )}
               {st === "open" &&
-                myTurnOrEditable(view, k) &&
+                myTurn(view, k) &&
                 (k === "ot" ? (
                   <ScorerForm gameId={gameId} snap={s} current={my as ScorerGuess | undefined} taken={taken(view, k)} onSaved={refresh} />
                 ) : (
@@ -461,13 +461,9 @@ function taken(view: View, k: GuessKind): Taken {
     .filter((t): t is { by: PlayerId; guess: Guess } => !!t.guess && t.guess !== "hidden" && !isSkip(t.guess));
 }
 
-function myTurnOrEditable(view: View, k: GuessKind) {
-  if (!view.me) return false;
-  if (view.turn[k] === view.me) return true;
-  const mine = view.lines.find((l) => l.player === view.me)?.guesses[k];
-  if (!mine || mine === "hidden" || isSkip(mine)) return false;
-  const after = view.order.slice(view.order.indexOf(view.me) + 1);
-  return !after.some((p) => view.lines.find((l) => l.player === p)?.guesses[k]);
+function myTurn(view: View, k: GuessKind) {
+  // Once submitted, a guess is locked in: the form only shows when it's your turn.
+  return !!view.me && view.turn[k] === view.me;
 }
 
 function OrderCard({ view }: { view: View }) {
@@ -588,7 +584,7 @@ function ScoreForm(props: {
         <Stepper team={leafs(props.snap)} value={l} onChange={setL} />
         <Stepper team={opponent(props.snap)} value={o} onChange={setO} />
         <button className="btn go" onClick={submit} disabled={busy || !!clash || tie}>
-          {props.current ? "Update" : "Submit"}
+          Lock it in
         </button>
       </div>
       {tie && <p className="err">No ties in hockey. Pick a winner.</p>}

@@ -74,8 +74,7 @@ export function turnProblem(
   const pos = order.indexOf(player);
   const waitingOn = order.slice(0, pos).find((p) => !round[p]);
   if (waitingOn) return `Wait for your turn. ${name(waitingOn)} guesses first.`;
-  if (round[player] && order.slice(pos + 1).some((p) => round[p]))
-    return "You can't change your guess after the next person has gone.";
+  if (round[player]) return "Your guess is locked in.";
   const dup = order.find((p) => p !== player && round[p] && sameGuess(kind, round[p]!, guess));
   if (dup) return kind === "ot" ? `${name(dup)} already picked that player.` : `${name(dup)} already took that score.`;
   return null;
