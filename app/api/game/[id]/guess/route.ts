@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { tick } from "@/lib/push";
 import { currentPlayer } from "@/lib/auth";
 import { ADMIN, isPlayer, playerName } from "@/lib/config";
 import { getGuesses, getStarter, roundOf, saveGuess } from "@/lib/game";
@@ -31,6 +32,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (!turn || turn !== body.skip) return bad("It's not their turn any more.", 409);
     if (turn === me) return bad("It's your turn. Make your guess instead.");
     await saveGuess(gameId, turn, kind, { skipped: true, skippedBy: me, at });
+    after(() => tick({ force: true }).catch(() => {}));
     return NextResponse.json({ ok: true, message: `Skipped ${playerName(turn)}.` });
   }
 
@@ -62,5 +64,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (problem) return bad(problem, 409);
   }
   await saveGuess(gameId, player, kind, guess);
+  after(() => tick({ force: true }).catch(() => {})); // tell the next person it's their turn
   return NextResponse.json({ ok: true });
 }

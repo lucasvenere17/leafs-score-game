@@ -5,6 +5,7 @@ import { currentPlayer } from "@/lib/auth";
 import { playerName } from "@/lib/config";
 import Tabs from "@/components/Tabs";
 import PointsFx from "@/components/PointsFx";
+import NotifyPrompt from "@/components/NotifyPrompt";
 import { getSchedule, isFinal } from "@/lib/nhl";
 import { pickFeaturedGame } from "@/lib/pick";
 import { isToday } from "@/lib/format";
@@ -18,7 +19,8 @@ const score = Teko({ subsets: ["latin"], weight: ["500", "600"], variable: "--fo
 export const metadata: Metadata = {
   title: "Leafs Score Game",
   description: "Lucas, Connie and Marc's Maple Leafs final-score game",
-  icons: { icon: "https://assets.nhle.com/logos/nhl/svg/TOR_light.svg" },
+  icons: { icon: "https://assets.nhle.com/logos/nhl/svg/TOR_light.svg", apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Leafs Game", statusBarStyle: "black-translucent" },
 };
 export const viewport: Viewport = { themeColor: "#00205b", width: "device-width", initialScale: 1 };
 
@@ -61,7 +63,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
           <Tabs firstLabel={firstLabel} />
         </header>
-        <main>{children}</main>
+        <main>
+          {me && <NotifyPrompt />}
+          {children}
+        </main>
         {me && <PointsFx me={me} />}
       </body>
     </html>
