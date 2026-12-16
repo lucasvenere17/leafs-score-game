@@ -41,10 +41,10 @@ interface RotationAnchor {
   player: PlayerId;
 }
 
-/** Who guesses first in this game. Rotates one place each regular-season game from the saved anchor. */
+/** Who guesses first in this game. Rotates one place each game from the fixed anchor in config; nobody can change it. */
 export async function getStarter(gameId: number, schedule?: ScheduleGame[]): Promise<PlayerId> {
   const sched = (schedule ?? (await getSchedule())).slice().sort((a, b) => a.startTimeUTC.localeCompare(b.startTimeUTC));
-  const anchor = (await getStore().get<RotationAnchor>("rotation")) ?? {
+  const anchor: RotationAnchor = {
     gameId: sched[ROTATION_ANCHOR.gameNumber - 1]?.id ?? sched[0]?.id,
     player: ROTATION_ANCHOR.player,
   };
@@ -54,10 +54,6 @@ export async function getStarter(gameId: number, schedule?: ScheduleGame[]): Pro
   return starterFor(idx, aIdx, anchor.player);
 }
 
-/** Admin: make `player` start this game; later games keep rotating from here. */
-export async function setStarter(gameId: number, player: PlayerId) {
-  await getStore().set("rotation", { gameId, player } satisfies RotationAnchor);
-}
 
 export interface PlayerLine {
   player: PlayerId;

@@ -98,7 +98,7 @@ export default function GameLive({ gameId, initial }: { gameId: number; initial:
         </div>
       )}
 
-      {!final && <OrderCard view={view} gameId={gameId} onSaved={refresh} />}
+      {!final && <OrderCard view={view} />}
 
       {!final &&
         KINDS.map((k) => {
@@ -470,20 +470,12 @@ function myTurnOrEditable(view: View, k: GuessKind) {
   return !after.some((p) => view.lines.find((l) => l.player === p)?.guesses[k]);
 }
 
-function OrderCard({ view, gameId, onSaved }: { view: View; gameId: number; onSaved: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(false);
+function OrderCard({ view }: { view: View }) {
   return (
     <div className="card">
       <div className="head">
         <h2>Guess order</h2>
-        {view.me === ADMIN && !editing ? (
-          <button type="button" className="mini-btn" onClick={() => setEditing(true)}>
-            Change
-          </button>
-        ) : (
-          <span className="sm muted">Rotates every game</span>
-        )}
+        <span className="sm muted">Rotates every game</span>
       </div>
       <div className="order">
         {view.order.map((p, i) => (
@@ -496,33 +488,6 @@ function OrderCard({ view, gameId, onSaved }: { view: View; gameId: number; onSa
       <p className="sm muted" style={{ margin: 0 }}>
         {playerName(view.order[0])} goes first this game, set automatically by the rotation. Same order every round. Nobody can repeat a score (or OT pick) already taken in that round.
       </p>
-      {view.me === ADMIN && editing && (
-        <p className="sm" style={{ marginBottom: 0 }}>
-          Who goes first?{" "}
-          <select
-            value={view.order[0]}
-            disabled={busy}
-            onChange={async (e) => {
-              setBusy(true);
-              await fetch(`/api/game/${gameId}/starter`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ player: e.target.value }),
-              });
-              setBusy(false);
-              setEditing(false);
-              onSaved();
-            }}
-          >
-            {PLAYERS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>{" "}
-          <span className="muted">Later games rotate from here.</span>
-        </p>
-      )}
     </div>
   );
 }
