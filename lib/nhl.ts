@@ -52,6 +52,7 @@ export interface RosterPlayer {
 
 export interface GameSnapshot {
   id: number;
+  venue: string;
   gameType: number;
   startTimeUTC: string;
   state: GameState;
@@ -145,6 +146,7 @@ export function parsePlayByPlay(d: any): GameSnapshot {
     });
   return {
     id: d.id,
+    venue: txt(d.venue),
     gameType: d.gameType,
     startTimeUTC: d.startTimeUTC,
     state: d.gameState,
@@ -182,4 +184,16 @@ export async function getSchedule(): Promise<ScheduleGame[]> {
 /** Live (uncached) snapshot of one game. */
 export async function getGame(id: number | string): Promise<GameSnapshot> {
   return parsePlayByPlay(await getJson(`/gamecenter/${id}/play-by-play`, false));
+}
+
+/** Logo for dark backgrounds. */
+export const darkLogo = (url: string) => url.replace("_light", "_dark");
+
+/** Season records ("W-L-OTL") by team abbreviation. */
+export async function getRecords(): Promise<Record<string, string>> {
+  const d = await getJson("/standings/now", 600);
+  return Object.fromEntries(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (d.standings ?? []).map((t: any) => [txt(t.teamAbbrev), `${t.wins}-${t.losses}-${t.otLosses}`]),
+  );
 }

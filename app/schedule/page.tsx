@@ -1,9 +1,10 @@
 import Link from "next/link";
 import ScrollToNext from "@/components/ScrollToNext";
+import { FamilyAvatar } from "@/components/Jersey";
 import { playerName } from "@/lib/config";
 import { fmtDate, fmtMonth, fmtTime } from "@/lib/format";
 import { getScoredGames } from "@/lib/game";
-import { isFinal, isLive, leafs, opponent, getSchedule } from "@/lib/nhl";
+import { darkLogo, getSchedule, isFinal, isLive, leafs, opponent } from "@/lib/nhl";
 import { outcome, suffix } from "@/lib/outcome";
 
 export const dynamic = "force-dynamic";
@@ -39,33 +40,38 @@ export default async function Schedule() {
             <Link
               href={`/game/${g.id}`}
               id={g.id === nextId ? "next" : undefined}
-              className={`game-row ${live ? "live" : g.id === nextId ? "next" : ""}`}
+              className={`row ${live ? "live" : g.id === nextId ? "next" : ""}`}
             >
               <div className="when">
                 <b>{fmtDate(g.startTimeUTC)}</b>
-                {final ? "" : fmtTime(g.startTimeUTC)}
+                {live ? <span className="l">LIVE</span> : final ? (g.leafsHome ? "Home" : "Away") : fmtTime(g.startTimeUTC)}
               </div>
               <div className="opp">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={O.logo} alt="" />
+                <img src={darkLogo(O.logo)} alt="" />
                 <span>
                   {g.leafsHome ? "vs" : "@"} {O.place || O.abbrev}
                 </span>
               </div>
               <div className="res">
-                {live && <span className="l">LIVE {L.score}-{O.score}</span>}
+                {live && (
+                  <span>
+                    {L.score}-{O.score}
+                  </span>
+                )}
                 {o && (
                   <>
                     <span className={o.cls}>{o.label}</span> {L.score}-{O.score}
-                    <span className="small muted">{suffix(g.lastPeriodType)}</span>
+                    <span className="sm muted">{suffix(g.lastPeriodType)}</span>
                   </>
                 )}
-                {!final && !live && <span className="small muted">{g.tv.join(", ")}</span>}
+                {!final && !live && <span className="sm muted">{g.tv.join(", ")}</span>}
               </div>
-              {s && s.lines.some((l) => Object.keys(l.guesses).length) && (
+              {s && (s.history || s.lines.some((l) => Object.keys(l.guesses).length)) && (
                 <div className="chips">
                   {s.lines.map((l) => (
                     <span key={l.player} className={`chip ${l.total ? "got" : ""}`}>
+                      <FamilyAvatar id={l.player} />
                       {playerName(l.player)} {l.total ? `+${l.total}` : "0"}
                     </span>
                   ))}

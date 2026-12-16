@@ -12,7 +12,11 @@ Lucas, Connie and Marc's Maple Leafs final-score game. Live scores, schedule and
 
 - Score guesses are judged on the official final, so a shootout win after 2-2 counts as 3-2.
 - Shootouts never give a scorer point.
-- Other players' guesses stay hidden until that window locks (`HIDE_UNTIL_LOCK` in `lib/config.ts`).
+- Turn order is always Lucas, Connie, Marc, starting from a different person each game (rotation). The same order is used for every round of a game.
+- You can only guess on your turn. If someone's away, anyone can tap **Skip** for them. Lucas can change who goes first on any game page, and later games rotate from there.
+- No duplicates within a round: no two pre-game scores alike, no two 2nd-intermission scores alike (reusing a pre-game score is fine), and no two OT picks of the same player.
+- Guesses are visible as soon as they're made, so the next person knows what's taken.
+- Points from earlier in the 2026-27 season (games 1-35, from the group chat) are in `lib/history.ts`.
 - Points are scored automatically when the game goes final.
 
 ## Deploy (free, about 5 minutes)

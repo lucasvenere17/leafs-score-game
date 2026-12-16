@@ -9,7 +9,7 @@ const team = (abbrev: string, score: number | null) => ({ id: abbrev === "TOR" ?
 
 function snap(p: Partial<GameSnapshot> & { tor?: number; opp?: number }): GameSnapshot {
   return {
-    id: 1, gameType: 2, startTimeUTC: "2026-12-16T00:00:00Z", state: "LIVE", period: 1, periodType: "REG",
+    id: 1, venue: "", gameType: 2, startTimeUTC: "2026-12-16T00:00:00Z", state: "LIVE", period: 1, periodType: "REG",
     inIntermission: false, timeRemaining: "10:00", secondsRemaining: 600,
     home: team("TOR", p.tor ?? 0), away: team("BOS", p.opp ?? 0), leafsHome: true, goals: [],
     lastPeriodType: null, roster: [], fetchedAt: "", ...p,
@@ -98,4 +98,42 @@ test("featured game: live beats everything, then last night's result, then next 
   assert.equal(pickFeaturedGame([done, next], now)!.id, 1);
   assert.equal(pickFeaturedGame([done, next], Date.parse("2026-12-16T20:00:00Z"))!.id, 2);
   assert.equal(pickFeaturedGame([done, mk(3, "2026-12-16T01:00:00Z", "LIVE"), next], now)!.id, 3);
+});
+
+import { starterFor, turnOrder, turnProblem, whoseTurn } from "../lib/rules.ts";
+
+test("turn order keeps Lucas, Connie, Marc order from the starter", () => {
+  assert.deepEqual(turnOrder("lucas"), ["lucas", "connie", "marc"]);
+  assert.deepEqual(turnOrder("connie"), ["connie", "marc", "lucas"]);
+  assert.deepEqual(turnOrder("marc"), ["marc", "lucas", "connie"]);
+});
+
+test("starter rotates one place per game from the anchor", () => {
+  assert.equal(starterFor(5, 5, "connie"), "connie");
+  assert.equal(starterFor(6, 5, "connie"), "marc");
+  assert.equal(starterFor(7, 5, "connie"), "lucas");
+  assert.equal(starterFor(4, 5, "connie"), "lucas");
+});
+
+test("strict turns, no duplicates in a round, skips count as a turn", () => {
+  const order = turnOrder("connie");
+  const g = (leafs: number, opp: number) => ({ leafs, opp, at: "" });
+  assert.equal(whoseTurn(order, {}), "connie");
+  assert.match(turnProblem("pre", "marc", g(3, 2), order, {})!, /Connie guesses first/);
+  assert.equal(turnProblem("pre", "connie", g(3, 2), order, {}), null);
+  const round = { connie: g(3, 2) };
+  assert.match(turnProblem("pre", "marc", g(3, 2), order, round)!, /Connie already took/);
+  assert.equal(turnProblem("pre", "marc", g(4, 2), order, round), null);
+  const skipped = { connie: g(3, 2), marc: { skipped: true as const, skippedBy: "lucas", at: "" } };
+  assert.equal(whoseTurn(order, skipped), "lucas");
+  assert.equal(turnProblem("pre", "lucas", g(4, 2), order, skipped), null);
+  // Connie can't change after Marc has gone
+  assert.match(turnProblem("pre", "connie", g(5, 2), order, { connie: g(3, 2), marc: g(4, 2) })!, /can't change/);
+});
+
+test("OT picks can't repeat a player", () => {
+  const order = turnOrder("lucas");
+  const p = (playerId: number) => ({ playerId, playerName: "X", teamAbbrev: "TOR", at: "" });
+  assert.match(turnProblem("ot", "connie", p(34), order, { lucas: p(34) })!, /already picked/);
+  assert.equal(turnProblem("ot", "connie", p(88), order, { lucas: p(34) }), null);
 });

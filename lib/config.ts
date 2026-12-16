@@ -16,8 +16,8 @@ export const TIME_ZONE = "America/Toronto";
 
 export const POINTS = { pre: 3, int2: 1, ot: 1 } as const;
 
-/** Hide everyone else's guess until that guess window locks. Set to false to show guesses as they come in. */
-export const HIDE_UNTIL_LOCK = true;
+/** Hide guesses until the window locks. Off: the turn order needs everyone to see which scores are taken. */
+export const HIDE_UNTIL_LOCK = false;
 
 /**
  * The OT scorer window opens when regulation ends tied and stays open

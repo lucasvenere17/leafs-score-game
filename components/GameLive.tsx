@@ -1,220 +1,38 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ADMIN, PLAYERS, POINTS, playerName, type PlayerId } from "@/lib/config";
 import type { GameView } from "@/lib/game";
-import { isFinal, isLive, leafs, opponent, type GameSnapshot, type RosterPlayer } from "@/lib/nhl";
-import { KIND_LABEL, KINDS, type Guess, type GuessKind, type ScoreGuess, type ScorerGuess, type WindowStatus } from "@/lib/rules";
-import { fmtDateTime, periodLabel } from "@/lib/format";
+import { darkLogo, isFinal, isLive, leafs, opponent, type GameSnapshot, type RosterPlayer, type TeamSide } from "@/lib/nhl";
+import { isSkip, KIND_LABEL, KINDS, sameGuess, type Guess, type GuessKind, type ScoreGuess, type ScorerGuess, type WindowStatus } from "@/lib/rules";
+import { fmtDate, fmtTime, periodLabel } from "@/lib/format";
+import { FamilyAvatar, Jersey, MAPLE_LEAF } from "./Jersey";
 
 type View = GameView & { me: PlayerId | null };
+type Taken = { by: PlayerId; guess: Guess }[];
 
-function statusLine(s: GameSnapshot) {
-  if (isFinal(s.state)) {
-    const lp = s.lastPeriodType;
-    return lp === "OT" ? "Final / OT" : lp === "SO" ? "Final / SO" : "Final";
-  }
-  if (isLive(s.state)) {
-    const p = periodLabel(s.period, s.periodType);
-    if (s.inIntermission) return `${p} intermission`;
-    return `${p} · ${s.timeRemaining}`;
-  }
-  if (s.state === "PRE") return `Warmups · puck drop ${fmtDateTime(s.startTimeUTC)}`;
-  return fmtDateTime(s.startTimeUTC);
-}
-
-const fmtGuess = (k: GuessKind, g: Guess | "hidden" | undefined, s: GameSnapshot) => {
+const fmtGuess = (k: GuessKind, g: Guess | "hidden" | undefined) => {
   if (!g) return "—";
   if (g === "hidden") return "🔒 in";
+  if (isSkip(g)) return "Skipped";
   if (k === "ot") return (g as ScorerGuess).playerName;
   const sg = g as ScoreGuess;
   return `${sg.leafs}-${sg.opp}`;
 };
 
-const WINDOW_TEXT: Record<GuessKind, Record<WindowStatus, string>> = {
-  pre: {
-    open: "Locks at puck drop.",
-    upcoming: "",
-    locked: "Locked at puck drop.",
-    na: "",
-  },
+const WINDOW_TEXT: Record<GuessKind, Partial<Record<WindowStatus, string>>> = {
+  pre: { open: "Guess the official final score. Locks at puck drop.", locked: "Locked at puck drop." },
   int2: {
-    upcoming: "Opens during the 2nd intermission.",
-    open: "Open now. Locks when the 3rd period starts.",
+    upcoming: "Opens at the 2nd intermission.",
+    open: "Guess the final again. You can reuse a pre-game score. Locks when the 3rd starts.",
     locked: "Locked.",
-    na: "",
   },
   ot: {
-    upcoming: "Opens only if the game is tied after 60 minutes.",
-    open: "We're going to overtime! Pick who scores. Locks a minute into OT.",
+    upcoming: "Opens only if it's tied after 60 minutes.",
+    open: "We're going to OT! Pick the goal scorer, either team. Locks a minute into OT.",
     locked: "Locked.",
-    na: "No overtime this game.",
   },
 };
-
-export default function GameLive({ gameId, initial }: { gameId: number; initial: View }) {
-  const [view, setView] = useState<View>(initial);
-  const [error, setError] = useState<string | null>(null);
-  const s = view.snap;
-  const live = isLive(s.state);
-  const final = isFinal(s.state);
-
-  const refresh = useCallback(async () => {
-    try {
-      const r = await fetch(`/api/game/${gameId}`, { cache: "no-store" });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error);
-      setView(j);
-      setError(null);
-    } catch (e) {
-      setError(`Couldn't refresh: ${(e as Error).message}`);
-    }
-  }, [gameId]);
-
-  useEffect(() => {
-    if (final) return;
-    const ms = live ? 10_000 : 30_000;
-    const t = setInterval(refresh, ms);
-    const onVis = () => document.visibilityState === "visible" && refresh();
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      clearInterval(t);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, [final, live, refresh]);
-
-  const L = leafs(s);
-  const O = opponent(s);
-  const mine = (k: GuessKind) => view.lines.find((l) => l.player === view.me)?.guesses[k] as Guess | undefined;
-
-  return (
-    <>
-      <section className="board">
-        <div className="board-status">
-          {live && !s.inIntermission && <span className="live-dot" />}
-          {statusLine(s)}
-        </div>
-        <div className="teams">
-          <TeamBlock t={s.away} />
-          <div className="score">
-            <span>{s.away.score ?? "–"}</span>
-            <span className="dash">–</span>
-            <span>{s.home.score ?? "–"}</span>
-          </div>
-          <TeamBlock t={s.home} />
-        </div>
-        {s.goals.length > 0 && (
-          <div className="goals">
-            {s.goals.map((g, i) => (
-              <div key={i}>
-                {periodLabel(g.period, g.periodType)} {g.time} · <b>{g.teamAbbrev}</b> {g.name}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {error && <p className="err">{error}</p>}
-
-      {!view.me && !final && (
-        <div className="card">
-          <Link href={`/login?next=/game/${gameId}`} className="btn" style={{ display: "inline-block", textDecoration: "none" }}>
-            Sign in to submit your guesses
-          </Link>
-        </div>
-      )}
-
-      {!final &&
-        KINDS.map((k) => {
-          const st = view.windows[k];
-          if (k === "ot" && st === "na") return null;
-          return (
-            <div key={k} className={`card window ${st}`}>
-              <div className="window-head">
-                <h2>{KIND_LABEL[k]}</h2>
-                <span className={`pill ${st}`}>
-                  {st === "open" ? "Open" : st === "locked" ? "Locked" : "Not yet"} · {POINTS[k]} pt{POINTS[k] > 1 ? "s" : ""}
-                </span>
-              </div>
-              <p className="muted small" style={{ marginTop: 0 }}>
-                {k !== "ot" && st !== "locked" ? `Guess the official final score, ${L.abbrev} first. ` : ""}
-                {WINDOW_TEXT[k][st]}
-              </p>
-              {view.me && mine(k) && (
-                <p className="small">
-                  Your guess: <b>{fmtGuess(k, mine(k), s)}</b>
-                </p>
-              )}
-              {view.me && st === "open" &&
-                (k === "ot" ? (
-                  <ScorerForm gameId={gameId} snap={s} current={mine(k) as ScorerGuess | undefined} onSaved={refresh} />
-                ) : (
-                  <ScoreForm
-                    gameId={gameId}
-                    kind={k}
-                    leafsAbbrev={L.abbrev}
-                    oppAbbrev={O.abbrev}
-                    current={mine(k) as ScoreGuess | undefined}
-                    onSaved={refresh}
-                  />
-                ))}
-            </div>
-          );
-        })}
-
-      <div className="card">
-        <h2>{final ? "Results" : "Guesses"}</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Player</th>
-              <th>Pre-game</th>
-              <th>2nd int.</th>
-              <th>OT scorer</th>
-              {view.result && <th className="num">Pts</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {view.lines.map((l) => (
-              <tr key={l.player}>
-                <td>
-                  <b>{playerName(l.player)}</b>
-                </td>
-                {KINDS.map((k) => (
-                  <td key={k} className={l.points[k] ? "hit" : ""}>
-                    {fmtGuess(k, l.guesses[k], s)}
-                    {l.points[k] ? ` +${l.points[k]}` : ""}
-                  </td>
-                ))}
-                {view.result && <td className="num pts">{l.total}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {view.result?.lastPeriodType === "OT" && view.result.otScorerName && (
-          <p className="small muted">OT winner: {view.result.otScorerName}</p>
-        )}
-        {view.result?.lastPeriodType === "SO" && (
-          <p className="small muted">Decided in a shootout, so no OT scorer point. Scores are judged on the official final.</p>
-        )}
-        {!final && <p className="small muted">🔒 means they've guessed. Guesses show once each window locks.</p>}
-      </div>
-
-      {final && view.me === ADMIN && <Backfill gameId={gameId} snap={s} onSaved={refresh} />}
-    </>
-  );
-}
-
-function TeamBlock({ t }: { t: GameSnapshot["home"] }) {
-  return (
-    <div className="team">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={t.logo.replace("_light", "_dark")} alt={t.abbrev} />
-      <div className="abbr">{t.abbrev}</div>
-      {t.sog != null && <div className="sog">{t.sog} SOG</div>}
-    </div>
-  );
-}
 
 async function postGuess(gameId: number, body: object) {
   const r = await fetch(`/api/game/${gameId}/guess`, {
@@ -226,15 +44,421 @@ async function postGuess(gameId: number, body: object) {
   if (!r.ok) throw new Error(j.error ?? "Something went wrong.");
 }
 
-function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+export default function GameLive({ gameId, initial }: { gameId: number; initial: View }) {
+  const [view, setView] = useState<View>(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [goal, setGoal] = useState<string | null>(null);
+  const prevLeafs = useRef<number | null>(leafs(initial.snap).score);
+  const s = view.snap;
+  const live = isLive(s.state);
+  const final = isFinal(s.state);
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/game/${gameId}`, { cache: "no-store" });
+      const j: View & { error?: string } = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      const now = leafs(j.snap).score;
+      if (prevLeafs.current != null && now != null && now > prevLeafs.current) {
+        const g = [...j.snap.goals].reverse().find((x) => x.teamAbbrev === leafs(j.snap).abbrev);
+        setGoal(g?.name ?? "");
+        setTimeout(() => setGoal(null), 2800);
+      }
+      prevLeafs.current = now;
+      setView(j);
+      setError(null);
+    } catch (e) {
+      setError(`Couldn't refresh: ${(e as Error).message}`);
+    }
+  }, [gameId]);
+
+  useEffect(() => {
+    if (final) return;
+    const t = setInterval(refresh, live ? 10_000 : 20_000);
+    const onVis = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [final, live, refresh]);
+
+  const mine = (k: GuessKind) => view.lines.find((l) => l.player === view.me)?.guesses[k] as Guess | undefined;
+
   return (
-    <div className="stepper">
-      <label>{label}</label>
-      <button type="button" onClick={() => onChange(Math.max(0, value - 1))} aria-label={`${label} minus`}>
+    <>
+      <Hero view={view} />
+      {error && <p className="err">{error}</p>}
+
+      {!view.me && !final && (
+        <div className="card">
+          <Link href={`/login?next=/game/${gameId}`} className="btn go">
+            Sign in to guess
+          </Link>
+        </div>
+      )}
+
+      {!final && <OrderCard view={view} gameId={gameId} onSaved={refresh} />}
+
+      {!final &&
+        KINDS.map((k) => {
+          const st = view.windows[k];
+          if (k === "ot" && st === "na") return null;
+          const my = mine(k);
+          return (
+            <div key={k} className={`card win ${st}`}>
+              <div className="head">
+                <h2>{KIND_LABEL[k]}</h2>
+                <span className={`pill ${st}`}>
+                  {st === "open" ? "Open" : st === "locked" ? "Locked" : "Not yet"} ·{" "}
+                  <span className="pts">
+                    {POINTS[k]} pt{POINTS[k] > 1 ? "s" : ""}
+                  </span>
+                </span>
+              </div>
+              <p className="muted sm" style={{ margin: "4px 0 0" }}>
+                {WINDOW_TEXT[k][st]}
+              </p>
+              {st !== "upcoming" && <TurnBar view={view} kind={k} open={st === "open"} gameId={gameId} onSaved={refresh} />}
+              {my && !isSkip(my) && (
+                <p className="sm" style={{ margin: "0 0 8px" }}>
+                  Your guess: <b>{fmtGuess(k, my)}</b>
+                </p>
+              )}
+              {st === "open" &&
+                myTurnOrEditable(view, k) &&
+                (k === "ot" ? (
+                  <ScorerForm gameId={gameId} snap={s} current={my as ScorerGuess | undefined} taken={taken(view, k)} onSaved={refresh} />
+                ) : (
+                  <ScoreForm gameId={gameId} kind={k} snap={s} current={my as ScoreGuess | undefined} taken={taken(view, k)} onSaved={refresh} />
+                ))}
+            </div>
+          );
+        })}
+
+      <div className="card">
+        <h2>{final ? "Results" : "Tonight's guesses"}</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th>Pre</th>
+              <th>2nd int.</th>
+              <th>OT</th>
+              {view.result && <th className="r">Pts</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {view.order.map((p) => {
+              const l = view.lines.find((x) => x.player === p)!;
+              return (
+                <tr key={p}>
+                  <td>
+                    <span className="fam">
+                      <FamilyAvatar id={p} />
+                      {playerName(p)}
+                    </span>
+                  </td>
+                  {KINDS.map((k) => (
+                    <td key={k} className={l.points[k] ? "hit" : ""}>
+                      {l.guesses[k] ? fmtGuess(k, l.guesses[k]) : l.points[k] ? l.notes?.[k] || "✓" : "—"}
+                      {l.points[k] ? ` +${l.points[k]}` : ""}
+                    </td>
+                  ))}
+                  {view.result && (
+                    <td className="r pts">
+                      <b>{l.total}</b>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {view.result?.lastPeriodType === "OT" && view.result.otScorerName && (
+          <p className="sm muted">OT winner: {view.result.otScorerName}</p>
+        )}
+        {view.result?.lastPeriodType === "SO" && (
+          <p className="sm muted">Decided in a shootout: scores are judged on the official final, and nobody gets the OT scorer point.</p>
+        )}
+      </div>
+
+      {final && view.me === ADMIN && <Backfill gameId={gameId} snap={s} onSaved={refresh} />}
+      {goal !== null && <GoalFx scorer={goal} />}
+    </>
+  );
+}
+
+/* ---------- Game preview / scoreboard ---------- */
+
+function Hero({ view }: { view: View }) {
+  const s = view.snap;
+  const live = isLive(s.state);
+  const final = isFinal(s.state);
+  const pre = !live && !final;
+  const tag = pre ? (
+    <span className="tag">{s.state === "PRE" ? "Warmups" : "Game night"}</span>
+  ) : live ? (
+    <span className="tag live">● Live</span>
+  ) : (
+    <span className="tag final">Final{s.lastPeriodType && s.lastPeriodType !== "REG" ? ` / ${s.lastPeriodType}` : ""}</span>
+  );
+  const rosterNum = new Map(s.roster.map((r) => [r.playerId, r.number]));
+  return (
+    <section className="hero">
+      <div className="hero-top">
+        {tag}
+        <span>{s.venue}</span>
+      </div>
+      <div className="matchup">
+        <Side t={s.away} rec={view.records[s.away.abbrev]} />
+        {pre ? (
+          <div className="vs">VS</div>
+        ) : (
+          <div className="big">
+            <span>{s.away.score}</span>
+            <i>-</i>
+            <span>{s.home.score}</span>
+          </div>
+        )}
+        <Side t={s.home} rec={view.records[s.home.abbrev]} />
+      </div>
+      {pre ? (
+        <>
+          <Countdown to={s.startTimeUTC} />
+          <div className="meta">
+            <span>
+              {fmtDate(s.startTimeUTC)} · Puck drop {fmtTime(s.startTimeUTC)}
+            </span>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="clock">
+            <span>
+              {final
+                ? "FINAL"
+                : s.inIntermission
+                  ? s.period >= 3 && s.periodType === "REG"
+                    ? "END OF 3RD"
+                    : `${periodLabel(s.period, s.periodType).toUpperCase()} INT`
+                  : periodLabel(s.period, s.periodType).toUpperCase()}
+            </span>
+            {live && !s.inIntermission && <span>{s.timeRemaining}</span>}
+          </div>
+          <div className="sog">
+            <span>SOG {s.away.sog ?? "–"}</span>
+            <span>SOG {s.home.sog ?? "–"}</span>
+          </div>
+        </>
+      )}
+      {s.goals.length > 0 && (
+        <div className="goals">
+          {s.goals.map((g, i) => {
+            const isLeafs = g.teamAbbrev === leafs(s).abbrev;
+            return (
+              <div className="goal" key={i}>
+                <Jersey color={isLeafs ? "#00205b" : "#33415c"} stripe="#fff" text={String(rosterNum.get(g.playerId) ?? "")} />
+                <span className="per">
+                  {periodLabel(g.period, g.periodType)} {g.time}
+                </span>
+                <b>{g.name}</b>
+                <span className="muted">{g.teamAbbrev}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Side({ t, rec }: { t: TeamSide; rec?: string }) {
+  return (
+    <div className="side">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={darkLogo(t.logo)} alt={t.name} />
+      <div className="nm">{t.name}</div>
+      {rec && <div className="rec">{rec}</div>}
+    </div>
+  );
+}
+
+function Countdown({ to }: { to: string }) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (now == null) return null;
+  const ms = Math.max(0, Date.parse(to) - now);
+  const d = Math.floor(ms / 864e5);
+  const parts: [number, string][] =
+    d > 0
+      ? [
+          [d, "days"],
+          [Math.floor((ms % 864e5) / 36e5), "hrs"],
+          [Math.floor((ms % 36e5) / 6e4), "min"],
+        ]
+      : [
+          [Math.floor(ms / 36e5), "hrs"],
+          [Math.floor((ms % 36e5) / 6e4), "min"],
+          [Math.floor((ms % 6e4) / 1e3), "sec"],
+        ];
+  return (
+    <div className="count">
+      {parts.map(([v, l]) => (
+        <div key={l}>
+          <b>{String(v).padStart(2, "0")}</b>
+          <small>{l}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function GoalFx({ scorer }: { scorer: string }) {
+  return (
+    <div className="goalfx on" aria-live="polite">
+      {Array.from({ length: 14 }, (_, i) => (
+        <svg key={i} className="lf" viewBox="0 0 100 100" style={{ left: `${(i * 7.3 + 3) % 96}%`, animationDelay: `${(i % 5) * 0.18}s` }}>
+          <path fill="#fff" d={MAPLE_LEAF} />
+        </svg>
+      ))}
+      <div>
+        <h1>GOAL!</h1>
+        <p>{scorer}</p>
+        <div className="gl">GO LEAFS GO</div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Turn order ---------- */
+
+function taken(view: View, k: GuessKind): Taken {
+  return view.lines
+    .filter((l) => l.player !== view.me)
+    .map((l) => ({ by: l.player, guess: l.guesses[k] }))
+    .filter((t): t is { by: PlayerId; guess: Guess } => !!t.guess && t.guess !== "hidden" && !isSkip(t.guess));
+}
+
+function myTurnOrEditable(view: View, k: GuessKind) {
+  if (!view.me) return false;
+  if (view.turn[k] === view.me) return true;
+  const mine = view.lines.find((l) => l.player === view.me)?.guesses[k];
+  if (!mine || mine === "hidden" || isSkip(mine)) return false;
+  const after = view.order.slice(view.order.indexOf(view.me) + 1);
+  return !after.some((p) => view.lines.find((l) => l.player === p)?.guesses[k]);
+}
+
+function OrderCard({ view, gameId, onSaved }: { view: View; gameId: number; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="card">
+      <div className="head">
+        <h2>Guess order</h2>
+        <span className="sm muted">Rotates every game</span>
+      </div>
+      <div className="order">
+        {view.order.map((p, i) => (
+          <span key={p} className={`tc ${p === view.me ? "me" : ""}`}>
+            <FamilyAvatar id={p} />
+            {i + 1}. {playerName(p)}
+          </span>
+        ))}
+      </div>
+      <p className="sm muted" style={{ margin: 0 }}>
+        Same order every round tonight. Nobody can repeat a score (or OT pick) already taken in that round.
+      </p>
+      {view.me === ADMIN && (
+        <p className="sm" style={{ marginBottom: 0 }}>
+          Who goes first?{" "}
+          <select
+            value={view.order[0]}
+            disabled={busy}
+            onChange={async (e) => {
+              setBusy(true);
+              await fetch(`/api/game/${gameId}/starter`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ player: e.target.value }),
+              });
+              setBusy(false);
+              onSaved();
+            }}
+          >
+            {PLAYERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>{" "}
+          <span className="muted">Later games rotate from here.</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TurnBar(props: { view: View; kind: GuessKind; open: boolean; gameId: number; onSaved: () => void }) {
+  const { view, kind, open } = props;
+  const [err, setErr] = useState<string | null>(null);
+  const turn = open ? view.turn[kind] : null;
+  const status = (p: PlayerId) => {
+    const g = view.lines.find((l) => l.player === p)?.guesses[kind];
+    return g ? (g !== "hidden" && isSkip(g) ? "skip" : "done") : p === turn ? "now" : "";
+  };
+  return (
+    <>
+      <div className="order">
+        {view.order.map((p, i) => (
+          <span key={p} className={`tc ${status(p)}`}>
+            <FamilyAvatar id={p} />
+            {i + 1}. {playerName(p)}
+            {status(p) === "done" ? " ✓" : ""}
+          </span>
+        ))}
+      </div>
+      {open && !turn && <p className="ok" style={{ margin: "0 0 8px" }}>Everyone is in for this round.</p>}
+      {open && turn && turn === view.me && <div className="yourturn">Your turn!</div>}
+      {open && turn && view.me && turn !== view.me && (
+        <p className="sm" style={{ margin: "0 0 8px" }}>
+          Waiting for <b>{playerName(turn)}</b>…{" "}
+          <button
+            className="linkish"
+            onClick={async () => {
+              try {
+                await postGuess(props.gameId, { kind, skip: turn });
+                setErr(null);
+                props.onSaved();
+              } catch (e) {
+                setErr((e as Error).message);
+              }
+            }}
+          >
+            Skip {playerName(turn)}
+          </button>
+        </p>
+      )}
+      {err && <p className="err">{err}</p>}
+    </>
+  );
+}
+
+/* ---------- Forms ---------- */
+
+function Stepper({ team, value, onChange }: { team: TeamSide; value: number; onChange: (n: number) => void }) {
+  return (
+    <div className="step">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={darkLogo(team.logo)} alt={team.abbrev} />
+      <button type="button" onClick={() => onChange(Math.max(0, value - 1))} aria-label={`${team.abbrev} minus`}>
         −
       </button>
       <span className="val">{value}</span>
-      <button type="button" onClick={() => onChange(Math.min(20, value + 1))} aria-label={`${label} plus`}>
+      <button type="button" onClick={() => onChange(Math.min(20, value + 1))} aria-label={`${team.abbrev} plus`}>
         +
       </button>
     </div>
@@ -244,9 +468,9 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
 function ScoreForm(props: {
   gameId: number;
   kind: GuessKind;
-  leafsAbbrev: string;
-  oppAbbrev: string;
+  snap: GameSnapshot;
   current?: ScoreGuess;
+  taken?: Taken;
   onSaved: () => void;
   extra?: object;
 }) {
@@ -254,12 +478,13 @@ function ScoreForm(props: {
   const [o, setO] = useState(props.current?.opp ?? 2);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const clash = props.taken?.find((t) => sameGuess(props.kind, t.guess, { leafs: l, opp: o, at: "" }));
   const submit = async () => {
     setBusy(true);
     setMsg(null);
     try {
       await postGuess(props.gameId, { kind: props.kind, leafs: l, opp: o, ...props.extra });
-      setMsg({ ok: true, text: "Saved!" });
+      setMsg({ ok: true, text: "Locked in!" });
       props.onSaved();
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
@@ -268,13 +493,21 @@ function ScoreForm(props: {
   };
   return (
     <>
-      <div className="score-form">
-        <Stepper label={props.leafsAbbrev} value={l} onChange={setL} />
-        <Stepper label={props.oppAbbrev} value={o} onChange={setO} />
-        <button className="btn" onClick={submit} disabled={busy}>
+      <div className="form">
+        <Stepper team={leafs(props.snap)} value={l} onChange={setL} />
+        <Stepper team={opponent(props.snap)} value={o} onChange={setO} />
+        <button className="btn go" onClick={submit} disabled={busy || !!clash}>
           {props.current ? "Update" : "Submit"}
         </button>
       </div>
+      {clash && (
+        <p className="err">
+          {playerName(clash.by)} already took {l}-{o}. Pick another score.
+        </p>
+      )}
+      {!!props.taken?.length && (
+        <p className="taken">Taken: {props.taken.map((t) => `${fmtGuess(props.kind, t.guess)} (${playerName(t.by)})`).join(", ")}</p>
+      )}
       {msg && <p className={msg.ok ? "ok" : "err"}>{msg.text}</p>}
     </>
   );
@@ -285,7 +518,7 @@ function sortRoster(r: RosterPlayer[]) {
   return [...r].sort((a, b) => order(a) - order(b) || (a.number ?? 99) - (b.number ?? 99));
 }
 
-function ScorerForm(props: { gameId: number; snap: GameSnapshot; current?: ScorerGuess; onSaved: () => void; extra?: object }) {
+function ScorerForm(props: { gameId: number; snap: GameSnapshot; current?: ScorerGuess; taken?: Taken; onSaved: () => void; extra?: object }) {
   const L = leafs(props.snap);
   const O = opponent(props.snap);
   const [team, setTeam] = useState(props.current?.teamAbbrev ?? L.abbrev);
@@ -293,13 +526,14 @@ function ScorerForm(props: { gameId: number; snap: GameSnapshot; current?: Score
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const roster = sortRoster(props.snap.roster.filter((p) => p.teamAbbrev === team));
+  const takenBy = (id: number) => props.taken?.find((t) => (t.guess as ScorerGuess).playerId === id)?.by;
   const submit = async () => {
     if (!sel) return;
     setBusy(true);
     setMsg(null);
     try {
       await postGuess(props.gameId, { kind: "ot", playerId: sel, ...props.extra });
-      setMsg({ ok: true, text: "Saved!" });
+      setMsg({ ok: true, text: "Locked in!" });
       props.onSaved();
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
@@ -308,29 +542,39 @@ function ScorerForm(props: { gameId: number; snap: GameSnapshot; current?: Score
   };
   return (
     <>
-      <div className="team-tabs">
+      <div className="tt">
         {[L, O].map((t) => (
-          <button key={t.abbrev} className={`btn ${team === t.abbrev ? "" : "ghost"}`} onClick={() => setTeam(t.abbrev)}>
-            {t.abbrev}
+          <button key={t.abbrev} className={team === t.abbrev ? "on" : ""} onClick={() => setTeam(t.abbrev)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={team === t.abbrev ? t.logo : darkLogo(t.logo)} alt="" />
+            {t.name}
           </button>
         ))}
       </div>
       <div className="players">
-        {roster.map((p) => (
-          <button key={p.playerId} className={`player-btn ${sel === p.playerId ? "sel" : ""}`} onClick={() => setSel(p.playerId)}>
-            <span className="num">{p.number ?? ""}</span>
-            <span>
-              {p.name}
-              <br />
-              <span className="small" style={{ opacity: 0.7 }}>
-                {p.pos}
-              </span>
-            </span>
-          </button>
-        ))}
+        {roster.map((p) => {
+          const by = takenBy(p.playerId);
+          const [first, ...rest] = p.name.split(" ");
+          return (
+            <button key={p.playerId} className={`pc ${sel === p.playerId ? "sel" : ""}`} disabled={!!by} onClick={() => setSel(p.playerId)}>
+              {by && <span className="who-took">{playerName(by)}</span>}
+              {p.headshot ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="mug" src={p.headshot} alt="" loading="lazy" />
+              ) : (
+                <Jersey color="#00205b" stripe="#fff" text={String(p.number ?? "")} />
+              )}
+              <span className="num">#{p.number}</span>
+              <b>{rest.join(" ") || first}</b>
+              <small>
+                {first} · {p.pos}
+              </small>
+            </button>
+          );
+        })}
       </div>
       <div style={{ marginTop: 12 }}>
-        <button className="btn" onClick={submit} disabled={busy || !sel}>
+        <button className="btn go" onClick={submit} disabled={busy || !sel}>
           {props.current ? "Update pick" : "Lock in pick"}
         </button>
       </div>
@@ -346,7 +590,7 @@ function Backfill({ gameId, snap, onSaved }: { gameId: number; snap: GameSnapsho
   return (
     <div className="card">
       <h2>Enter past guesses</h2>
-      <p className="muted small" style={{ marginTop: 0 }}>
+      <p className="muted sm" style={{ marginTop: 0 }}>
         Admin only. Use this to backfill guesses from the group chat.
       </p>
       <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
@@ -368,15 +612,7 @@ function Backfill({ gameId, snap, onSaved }: { gameId: number; snap: GameSnapsho
       {kind === "ot" ? (
         <ScorerForm key={`${player}-ot`} gameId={gameId} snap={snap} onSaved={onSaved} extra={{ player, backfill: true }} />
       ) : (
-        <ScoreForm
-          key={`${player}-${kind}`}
-          gameId={gameId}
-          kind={kind}
-          leafsAbbrev={leafs(snap).abbrev}
-          oppAbbrev={opponent(snap).abbrev}
-          onSaved={onSaved}
-          extra={{ player, backfill: true }}
-        />
+        <ScoreForm key={`${player}-${kind}`} gameId={gameId} kind={kind} snap={snap} onSaved={onSaved} extra={{ player, backfill: true }} />
       )}
     </div>
   );

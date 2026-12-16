@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { currentPlayer } from "@/lib/auth";
-import { ADMIN, isPlayer } from "@/lib/config";
-import { saveGuess } from "@/lib/game";
+import { ADMIN, isPlayer, playerName } from "@/lib/config";
+import { getGuesses, getStarter, roundOf, saveGuess } from "@/lib/game";
 import { getGame, isFinal } from "@/lib/nhl";
-import { KINDS, windowStatus, type Guess, type GuessKind } from "@/lib/rules";
+import { KINDS, turnOrder, turnProblem, whoseTurn, windowStatus, type Guess, type GuessKind } from "@/lib/rules";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +20,21 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const snap = await getGame(gameId);
   if (snap.gameType !== 2) return bad("Only regular-season games count.");
+  const final = isFinal(snap.state);
+  const at = new Date().toISOString();
+
+  // Skip someone who's holding up the turn order.
+  if (body.skip) {
+    if (final || windowStatus(kind, snap) !== "open") return bad("This guess window is closed.", 409);
+    const order = turnOrder(await getStarter(gameId));
+    const turn = whoseTurn(order, roundOf(await getGuesses(gameId), kind));
+    if (!turn || turn !== body.skip) return bad("It's not their turn any more.", 409);
+    if (turn === me) return bad("It's your turn. Make your guess instead.");
+    await saveGuess(gameId, turn, kind, { skipped: true, skippedBy: me, at });
+    return NextResponse.json({ ok: true, message: `Skipped ${playerName(turn)}.` });
+  }
 
   // On a finished game, only the admin can enter (backfill) guesses, for anyone.
-  const final = isFinal(snap.state);
   const player = body.player ?? me;
   if (!isPlayer(player)) return bad("Unknown player.");
   if (final) {
@@ -33,7 +45,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
 
   let guess: Guess;
-  const at = new Date().toISOString();
   const enteredBy = final ? me : undefined;
   if (kind === "ot") {
     const p = snap.roster.find((r) => r.playerId === Number(body.playerId));
@@ -42,6 +53,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   } else {
     if (!goals(body.leafs) || !goals(body.opp)) return bad("Enter a score for both teams.");
     guess = { leafs: body.leafs, opp: body.opp, at, enteredBy };
+  }
+
+  if (!final) {
+    const order = turnOrder(await getStarter(gameId));
+    const problem = turnProblem(kind, player, guess, order, roundOf(await getGuesses(gameId), kind));
+    if (problem) return bad(problem, 409);
   }
   await saveGuess(gameId, player, kind, guess);
   return NextResponse.json({ ok: true });

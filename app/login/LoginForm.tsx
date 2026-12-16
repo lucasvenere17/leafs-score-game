@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ADMIN, PLAYERS, playerName, type PlayerId } from "@/lib/config";
+import { FamilyAvatar } from "@/components/Jersey";
 
 export default function LoginForm({ me, hasPin, next }: { me: PlayerId | null; hasPin: Record<string, boolean>; next: string }) {
   const router = useRouter();
@@ -64,7 +65,8 @@ export default function LoginForm({ me, hasPin, next }: { me: PlayerId | null; h
       <h2>Who&apos;s guessing?</h2>
       <div className="names">
         {PLAYERS.map((p) => (
-          <button key={p.id} className={`name-btn ${player === p.id ? "sel" : ""}`} onClick={() => setPlayer(p.id)}>
+          <button key={p.id} className={`nb ${player === p.id ? "sel" : ""}`} onClick={() => setPlayer(p.id)}>
+            <FamilyAvatar id={p.id} />
             {p.name}
           </button>
         ))}
@@ -93,7 +95,7 @@ export default function LoginForm({ me, hasPin, next }: { me: PlayerId | null; h
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
           />
-          <button className="btn" style={{ width: "100%" }} disabled={pin.length < 4}>
+          <button className="btn go" style={{ width: "100%" }} disabled={pin.length < 4}>
             {firstTime ? "Set PIN and sign in" : "Sign in"}
           </button>
           {msg && <p className={msg.ok ? "ok" : "err"}>{msg.text}</p>}

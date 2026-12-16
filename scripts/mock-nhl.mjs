@@ -60,7 +60,7 @@ function pbp(id) {
   }
   const s = liveState();
   const mm = String(Math.floor(s.sec / 60)).padStart(2, "0") + ":" + String(s.sec % 60).padStart(2, "0");
-  return { ...base, id: LIVE_ID, startTimeUTC: day(0, 0), gameState: s.st, periodDescriptor: { number: s.n, periodType: s.t },
+  return { ...base, venue: { default: "Scotiabank Arena" }, id: LIVE_ID, startTimeUTC: day(0, 0), gameState: s.st, periodDescriptor: { number: s.n, periodType: s.t },
     homeTeam: { ...TOR, score: s.st === "FUT" ? undefined : s.h, sog: 20 }, awayTeam: { ...BOS, score: s.st === "FUT" ? undefined : s.a, sog: 18 },
     clock: { timeRemaining: mm, secondsRemaining: s.sec, inIntermission: s.int, running: !s.int },
     gameOutcome: s.lp ? { lastPeriodType: s.lp } : undefined, plays: s.goals, rosterSpots: roster() };
@@ -68,7 +68,10 @@ function pbp(id) {
 
 function schedule() {
   const s = liveState();
+  // 32 earlier finished games so the season has 35 played before tonight.
+  const early = Array.from({ length: 32 }, (_, i) => ({ id: 2026020001 + i * 10, gameType: 2, startTimeUTC: new Date(Date.UTC(2026, 9, 8) + i * 2 * 864e5).toISOString().replace(".000", ""), gameState: "OFF", homeTeam: { ...TOR, score: 3 }, awayTeam: { ...MTL, score: i % 2 ? 4 : 2 }, gameOutcome: { lastPeriodType: i === 3 ? "OT" : "REG" } }));
   const games = [
+    ...early,
     ...past.map((g) => ({ id: g.id, gameType: 2, startTimeUTC: g.start, gameState: "OFF", homeTeam: { ...g.home, score: g.hs }, awayTeam: { ...g.away, score: g.as }, gameOutcome: { lastPeriodType: g.lp } })),
     { id: LIVE_ID, gameType: 2, startTimeUTC: day(0, 0), gameState: s.st, homeTeam: { ...TOR, score: s.h }, awayTeam: { ...BOS, score: s.a }, gameOutcome: s.lp ? { lastPeriodType: s.lp } : undefined },
     { id: 2026020610, gameType: 2, startTimeUTC: day(2, 0), gameState: "FUT", homeTeam: MTL, awayTeam: TOR, tvBroadcasts: [{ countryCode: "CA", network: "SN" }] },
@@ -82,6 +85,8 @@ http.createServer((req, res) => {
   let body;
   if (url.startsWith("/phase/")) { phase = url.split("/")[2]; body = { phase }; }
   else if (url.includes("/club-schedule-season/")) body = schedule();
+  else if (url.includes("/standings/now"))
+    body = { standings: [["TOR", 19, 10, 4], ["BOS", 17, 13, 3], ["MTL", 15, 14, 4]].map(([a, w, l, o]) => ({ teamAbbrev: { default: a }, wins: w, losses: l, otLosses: o })) };
   else { const m = url.match(/gamecenter\/(\d+)\/play-by-play/); if (m) body = pbp(Number(m[1])); }
   res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body ?? { error: "not found" }));
