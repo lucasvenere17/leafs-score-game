@@ -14,17 +14,20 @@ const ago = (iso: string) => {
 
 function Videos({ items }: { items: VideoItem[] }) {
   return (
-    <div className="vids">
-      {items.map((v) => (
-        <a key={v.id} className="vid" href={v.url} target="_blank" rel="noreferrer">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={v.thumb} alt="" loading="lazy" />
-          <b>{v.title}</b>
-          <small className="muted">
-            {fmtDate(v.published)} · {fmtTime(v.published)}
-          </small>
-        </a>
-      ))}
+    <div className="scroller">
+      <div className="vids-row">
+        {items.map((v) => (
+          <a key={v.id} className="vid" href={v.url} target="_blank" rel="noreferrer">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={v.thumb} alt="" loading="lazy" />
+            <b>{v.title}</b>
+            <small className="muted">
+              {fmtDate(v.published)} · {fmtTime(v.published)}
+            </small>
+          </a>
+        ))}
+      </div>
+      {items.length > 1 && <span className="scroll-hint">Swipe for more ›</span>}
     </div>
   );
 }
@@ -59,12 +62,20 @@ export default async function Media() {
           <ul className="news">
             {(news as NewsItem[]).map((n) => (
               <li key={n.link}>
-                <a href={n.link} target="_blank" rel="noreferrer">
-                  {n.title}
+                <a className="news-item" href={n.link} target="_blank" rel="noreferrer">
+                  {n.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={n.image} alt="" loading="lazy" />
+                  ) : (
+                    <span className="news-ph">🍁</span>
+                  )}
+                  <span>
+                    <b>{n.title}</b>
+                    <small className="muted">
+                      {n.source} · {ago(n.published)}
+                    </small>
+                  </span>
                 </a>
-                <small className="muted">
-                  {n.source} · {ago(n.published)}
-                </small>
               </li>
             ))}
           </ul>

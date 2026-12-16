@@ -194,3 +194,12 @@ test("parsePlaylistPage reads the live item and past episodes", async () => {
   assert.deepEqual(items[0], { id: "Wf3hp4O2Q6E", title: "Real Kyper & Bourne | December 16, 2026", live: true });
   assert.equal(items[1].live, false);
 });
+
+test("parseBingNewsRss unwraps links and builds thumbnails", async () => {
+  const { parseBingNewsRss } = await import("../lib/media.ts");
+  const xml = `<rss><channel><item><title>Wild rally late, nip Maple Leafs in OT</title><link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2fwww.example.com%2fstory&amp;c=1</link><pubDate>Tue, 15 Dec 2026 15:25:00 GMT</pubDate><News:Source>Yardbarker on MSN</News:Source><News:Image>http://www.bing.com/th?id=ONUT.abc&amp;pid=News</News:Image></item></channel></rss>`;
+  const [n] = parseBingNewsRss(xml);
+  assert.equal(n.link, "https://www.example.com/story");
+  assert.equal(n.source, "Yardbarker");
+  assert.equal(n.image, "https://www.bing.com/th?id=ONUT.abc&pid=News&w=240&h=160&c=14");
+});

@@ -8,6 +8,7 @@ export const PLAYERS = [
 
 /** Family photos in public/family. Anyone without one shows a jersey with their initial. */
 export const PHOTOS: Partial<Record<string, string>> = {
+  lucas: "/family/lucas.jpg",
   connie: "/family/connie.jpg",
   marc: "/family/marc.jpg",
 };

@@ -26,9 +26,9 @@ export default function KyperBourne({ eps }: { eps: KBEpisodes | null }) {
   const epTitle = ep?.title.replace(/\s*\|\s*Real Kyper & Bourne\s*$/i, "");
 
   return (
-    <section className={`kb ${live ? "on-air" : ""}`}>
+    <section className={`kb ${live ? "on-air" : ""} ${live && ep ? "has-thumb" : ""}`}>
       <a className="kb-thumb" href={link} target="_blank" rel="noreferrer">
-        <img src={ep?.thumb ?? "/kyper-bourne.jpg"} alt="Real Kyper & Bourne" />
+        <img src={live && ep ? ep.thumb : "/kyper-bourne.jpg"} alt="Real Kyper & Bourne" />
         {live && <span className="kb-badge">● LIVE</span>}
       </a>
       <div className="kb-info">
@@ -48,10 +48,10 @@ export default function KyperBourne({ eps }: { eps: KBEpisodes | null }) {
         )}
         {epTitle && <span className="sm muted kb-ep">{live ? epTitle : `Latest: ${epTitle}`}</span>}
         <span className="kb-links">
-          <a className={`btn ${live ? "go" : "ghost"}`} href={link} target="_blank" rel="noreferrer">
-            {live ? "Tune in ▶" : "Watch latest ▶"}
+          <a className="kb-btn primary" href={link} target="_blank" rel="noreferrer">
+            ▶ {live ? "Tune in live" : "Watch latest"}
           </a>
-          <a className="sm" href={MEDIA.kyperBourne.playlistUrl} target="_blank" rel="noreferrer">
+          <a className="kb-btn" href={MEDIA.kyperBourne.playlistUrl} target="_blank" rel="noreferrer">
             Past episodes
           </a>
         </span>

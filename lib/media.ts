@@ -7,6 +7,7 @@ export interface NewsItem {
   link: string;
   source: string;
   published: string;
+  image?: string;
 }
 
 export interface VideoItem {
@@ -43,11 +44,38 @@ export function parseNewsRss(xml: string): NewsItem[] {
   });
 }
 
-export async function getNews(limit = 20): Promise<NewsItem[]> {
-  const q = encodeURIComponent(`${MEDIA.newsQuery} when:7d`);
-  const xml = await getText(`https://news.google.com/rss/search?q=${q}&hl=en-CA&gl=CA&ceid=CA:en`, 900);
+/** Bing News RSS: same idea as Google News, but each story carries a thumbnail. */
+export function parseBingNewsRss(xml: string): NewsItem[] {
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, it]) => {
+    let link = tag(it, "link");
+    try {
+      link = new URL(link).searchParams.get("url") ?? link; // unwrap Bing's click-tracking link
+    } catch {
+      /* keep as is */
+    }
+    const img = tag(it, "News:Image");
+    return {
+      title: tag(it, "title"),
+      link,
+      source: tag(it, "News:Source").replace(/ on MSN$/, ""),
+      published: new Date(tag(it, "pubDate")).toISOString(),
+      image: img ? `${img.replace(/^http:/, "https:")}&w=240&h=160&c=14` : undefined,
+    };
+  });
+}
+
+export async function getNews(limit = 12): Promise<NewsItem[]> {
+  let items: NewsItem[];
+  try {
+    const q = encodeURIComponent(MEDIA.newsQuery);
+    items = parseBingNewsRss(await getText(`https://www.bing.com/news/search?q=${q}&format=rss&mkt=en-CA`, 900));
+    if (!items.length) throw new Error("empty");
+  } catch {
+    const q = encodeURIComponent(`${MEDIA.newsQuery} when:7d`);
+    items = parseNewsRss(await getText(`https://news.google.com/rss/search?q=${q}&hl=en-CA&gl=CA&ceid=CA:en`, 900));
+  }
   const seen = new Set<string>();
-  return parseNewsRss(xml)
+  return items
     .filter((n) => (seen.has(n.title) ? false : (seen.add(n.title), true)))
     .sort((a, b) => b.published.localeCompare(a.published))
     .slice(0, limit);

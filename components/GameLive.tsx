@@ -310,11 +310,14 @@ function LineupBlock({ view }: { view: View }) {
   if (!lu && !confirmed)
     return <p className="lineup-empty">Lineup shows here once it&apos;s out, usually after the morning skate.</p>;
   return (
-    <details className="lineup" open>
+    <details className="lineup">
       <summary>
-        <span>Tonight&apos;s lineup</span>
+        <span>
+          Tonight&apos;s lineup <span className="lu-chev">▾</span>
+        </span>
         <span className={`tag ${confirmed ? "final" : ""}`}>{confirmed ? "Confirmed" : "Projected"}</span>
       </summary>
+      <div className="lu-anim">
       {lu ? (
         <>
           <div className="lu-sec">Forwards</div>
@@ -379,6 +382,7 @@ function LineupBlock({ view }: { view: View }) {
           </div>
         ))
       )}
+      </div>
     </details>
   );
 }
