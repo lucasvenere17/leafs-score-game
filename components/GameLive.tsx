@@ -280,7 +280,7 @@ function LineupBlock({ view }: { view: View }) {
   const official = s.roster.filter((r) => r.teamAbbrev === us);
   const confirmed = official.length >= 18;
   const lu = view.lineup;
-  const mug = new Map(official.map((r) => [r.name.toLowerCase(), r]));
+  const mug = new Map([...(view.teamRoster ?? []), ...official].map((r) => [r.name.toLowerCase(), r]));
   const Card = ({ name, tag }: { name: string; tag?: string }) => {
     const r = mug.get(name.toLowerCase());
     const parts = name.split(" ");

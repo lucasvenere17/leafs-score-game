@@ -1,6 +1,6 @@
 // Guesses, results and points, built on the store and the NHL API.
-import { HIDE_UNTIL_LOCK, PLAYERS, ROTATION_ANCHOR, type PlayerId } from "./config.ts";
-import { getGame, getRecords, getSchedule, isFinal, type GameSnapshot, type ScheduleGame } from "./nhl.ts";
+import { HIDE_UNTIL_LOCK, PLAYERS, ROTATION_ANCHOR, TEAM, type PlayerId } from "./config.ts";
+import { getGame, getRecords, getSchedule, getTeamRoster, isFinal, type GameSnapshot, type RosterPlayer, type ScheduleGame } from "./nhl.ts";
 import { KINDS, pointsFor, starterFor, toFinalResult, turnOrder, whoseTurn, windowStatus, type FinalResult, type Guess, type GuessKind, type WindowStatus } from "./rules.ts";
 import { getStore } from "./store.ts";
 import { getLineup, type Lineup } from "./lineup.ts";
@@ -77,6 +77,7 @@ export interface GameView {
   turn: Record<GuessKind, PlayerId | null>;
   records: Record<string, string>;
   lineup: Lineup | null;
+  teamRoster: RosterPlayer[];
 }
 
 function buildLines(
@@ -110,7 +111,10 @@ export async function getGameView(gameId: number, viewer: PlayerId | null): Prom
     getStarter(gameId),
     getRecords().catch(() => ({}) as Record<string, string>),
   ]);
-  const lineup = snap.state === "FUT" || snap.state === "PRE" ? await getLineup().catch(() => null) : null;
+  const pregame = snap.state === "FUT" || snap.state === "PRE";
+  const [lineup, teamRoster] = pregame
+    ? await Promise.all([getLineup().catch(() => null), getTeamRoster(TEAM).catch(() => [])])
+    : [null, []];
   const order = turnOrder(starter);
   let lines = buildLines(guesses, windows, result, viewer);
   if (result && Object.keys(guesses).length === 0) {
@@ -118,7 +122,7 @@ export async function getGameView(gameId: number, viewer: PlayerId | null): Prom
     if (hist) lines = hist.lines;
   }
   const turn = Object.fromEntries(KINDS.map((k) => [k, whoseTurn(order, roundOf(guesses, k))])) as Record<GuessKind, PlayerId | null>;
-  return { snap, windows, result, lines, order, turn, records, lineup };
+  return { snap, windows, result, lines, order, turn, records, lineup, teamRoster };
 }
 
 export interface ScoredGame {

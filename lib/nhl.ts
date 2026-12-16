@@ -241,3 +241,17 @@ export async function getStandings(): Promise<StandingRow[]> {
     wildcardRank: t.wildcardSequence ?? 0,
   }));
 }
+
+/** Current team roster (numbers and headshots), used to dress up the projected lineup. */
+export async function getTeamRoster(team: string): Promise<RosterPlayer[]> {
+  const d = await getJson(`/roster/${team}/current`, 3600);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return [...(d.forwards ?? []), ...(d.defensemen ?? []), ...(d.goalies ?? [])].map((p: any) => ({
+    playerId: p.id,
+    name: `${txt(p.firstName)} ${txt(p.lastName)}`,
+    number: p.sweaterNumber ?? null,
+    pos: p.positionCode === "D" || p.positionCode === "G" ? p.positionCode : "F",
+    teamAbbrev: team,
+    headshot: p.headshot ?? "",
+  }));
+}
