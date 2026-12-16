@@ -126,11 +126,11 @@ export default function GameLive({ gameId, initial }: { gameId: number; initial:
                 </p>
               )}
               {st === "open" &&
-                myTurn(view, k) &&
+                canPick(view, k) &&
                 (k === "ot" ? (
-                  <ScorerForm gameId={gameId} snap={s} current={my as ScorerGuess | undefined} taken={taken(view, k)} onSaved={refresh} />
+                  <ScorerForm gameId={gameId} snap={s} taken={taken(view, k)} waitingFor={waitingFor(view, k)} onSaved={refresh} />
                 ) : (
-                  <ScoreForm gameId={gameId} kind={k} snap={s} current={my as ScoreGuess | undefined} taken={taken(view, k)} onSaved={refresh} />
+                  <ScoreForm gameId={gameId} kind={k} snap={s} taken={taken(view, k)} waitingFor={waitingFor(view, k)} onSaved={refresh} />
                 ))}
             </div>
           );
@@ -461,9 +461,15 @@ function taken(view: View, k: GuessKind): Taken {
     .filter((t): t is { by: PlayerId; guess: Guess } => !!t.guess && t.guess !== "hidden" && !isSkip(t.guess));
 }
 
-function myTurn(view: View, k: GuessKind) {
-  // Once submitted, a guess is locked in: the form only shows when it's your turn.
-  return !!view.me && view.turn[k] === view.me;
+/** Show the picker until you've guessed (a submitted guess is locked in). */
+function canPick(view: View, k: GuessKind) {
+  return !!view.me && !view.lines.find((l) => l.player === view.me)?.guesses[k];
+}
+
+/** Who you're still waiting on before you can lock in, or null if it's your turn. */
+function waitingFor(view: View, k: GuessKind): PlayerId | null {
+  const t = view.turn[k];
+  return t && t !== view.me ? t : null;
 }
 
 function OrderCard({ view }: { view: View }) {
@@ -511,7 +517,7 @@ function TurnBar(props: { view: View; kind: GuessKind; open: boolean; gameId: nu
       {open && turn && turn === view.me && <div className="yourturn">Your turn!</div>}
       {open && turn && view.me && turn !== view.me && (
         <p className="sm" style={{ margin: "0 0 8px" }}>
-          Waiting for <b>{playerName(turn)}</b>…{" "}
+          <b>{playerName(turn)}</b> is up.{" "}
           <button
             className="linkish"
             onClick={async () => {
@@ -557,6 +563,7 @@ function ScoreForm(props: {
   snap: GameSnapshot;
   current?: ScoreGuess;
   taken?: Taken;
+  waitingFor?: PlayerId | null;
   onSaved: () => void;
   extra?: object;
 }) {
@@ -566,7 +573,9 @@ function ScoreForm(props: {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const clash = props.taken?.find((t) => sameGuess(props.kind, t.guess, { leafs: l, opp: o, at: "" }));
   const tie = l === o;
+  const [confirming, setConfirming] = useState(false);
   const submit = async () => {
+    setConfirming(false);
     setBusy(true);
     setMsg(null);
     try {
@@ -583,10 +592,13 @@ function ScoreForm(props: {
       <div className="form">
         <Stepper team={leafs(props.snap)} value={l} onChange={setL} />
         <Stepper team={opponent(props.snap)} value={o} onChange={setO} />
-        <button className="btn go" onClick={submit} disabled={busy || !!clash || tie}>
-          Lock it in
+        <button className="btn go" onClick={() => (props.extra ? submit() : setConfirming(true))} disabled={busy || !!clash || tie || !!props.waitingFor}>
+          {props.waitingFor ? `Waiting for ${playerName(props.waitingFor)}` : "Lock it in"}
         </button>
       </div>
+      {confirming && (
+        <ConfirmLock what={`${leafs(props.snap).abbrev} ${l}, ${opponent(props.snap).abbrev} ${o}`} onYes={submit} onNo={() => setConfirming(false)} />
+      )}
       {tie && <p className="err">No ties in hockey. Pick a winner.</p>}
       {clash && !tie && (
         <p className="err">
@@ -601,12 +613,40 @@ function ScoreForm(props: {
   );
 }
 
+function ConfirmLock({ what, noun = "score", onYes, onNo }: { what: string; noun?: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <div className="modal-bg" role="dialog" aria-modal="true" onClick={onNo}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <h2>Are you sure?</h2>
+        {what && <p className="modal-pick">{what}</p>}
+        <p className="muted">Once you lock in your {noun}, it can&apos;t be changed.</p>
+        <div className="modal-btns">
+          <button className="btn ghost" onClick={onNo}>
+            Go back
+          </button>
+          <button className="btn go" onClick={onYes}>
+            Lock it in
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function sortRoster(r: RosterPlayer[]) {
   const order = (p: RosterPlayer) => (p.pos === "G" ? 2 : p.pos === "D" ? 1 : 0);
   return [...r].sort((a, b) => order(a) - order(b) || (a.number ?? 99) - (b.number ?? 99));
 }
 
-function ScorerForm(props: { gameId: number; snap: GameSnapshot; current?: ScorerGuess; taken?: Taken; onSaved: () => void; extra?: object }) {
+function ScorerForm(props: {
+  gameId: number;
+  snap: GameSnapshot;
+  current?: ScorerGuess;
+  taken?: Taken;
+  waitingFor?: PlayerId | null;
+  onSaved: () => void;
+  extra?: object;
+}) {
   const L = leafs(props.snap);
   const O = opponent(props.snap);
   const [team, setTeam] = useState(props.current?.teamAbbrev ?? L.abbrev);
@@ -615,8 +655,10 @@ function ScorerForm(props: { gameId: number; snap: GameSnapshot; current?: Score
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const roster = sortRoster(props.snap.roster.filter((p) => p.teamAbbrev === team));
   const takenBy = (id: number) => props.taken?.find((t) => (t.guess as ScorerGuess).playerId === id)?.by;
+  const [confirming, setConfirming] = useState(false);
   const submit = async () => {
     if (!sel) return;
+    setConfirming(false);
     setBusy(true);
     setMsg(null);
     try {
@@ -662,10 +704,13 @@ function ScorerForm(props: { gameId: number; snap: GameSnapshot; current?: Score
         })}
       </div>
       <div style={{ marginTop: 12 }}>
-        <button className="btn go" onClick={submit} disabled={busy || !sel}>
-          {props.current ? "Update pick" : "Lock in pick"}
+        <button className="btn go" onClick={() => (props.extra ? submit() : setConfirming(true))} disabled={busy || !sel || !!props.waitingFor}>
+          {props.waitingFor ? `Waiting for ${playerName(props.waitingFor)}` : "Lock it in"}
         </button>
       </div>
+      {confirming && (
+        <ConfirmLock what={props.snap.roster.find((p) => p.playerId === sel)?.name ?? ""} noun="pick" onYes={submit} onNo={() => setConfirming(false)} />
+      )}
       {msg && <p className={msg.ok ? "ok" : "err"}>{msg.text}</p>}
     </>
   );

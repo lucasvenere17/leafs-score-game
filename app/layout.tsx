@@ -4,6 +4,7 @@ import Link from "next/link";
 import { currentPlayer } from "@/lib/auth";
 import { playerName } from "@/lib/config";
 import Tabs from "@/components/Tabs";
+import PointsFx from "@/components/PointsFx";
 import { getSchedule, isFinal } from "@/lib/nhl";
 import { pickFeaturedGame } from "@/lib/pick";
 import { isToday } from "@/lib/format";
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Tabs firstLabel={firstLabel} />
         </header>
         <main>{children}</main>
+        {me && <PointsFx me={me} />}
       </body>
     </html>
   );
