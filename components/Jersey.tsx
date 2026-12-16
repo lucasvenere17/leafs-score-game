@@ -1,4 +1,4 @@
-import { PLAYERS } from "@/lib/config";
+import { PHOTOS, PLAYERS } from "@/lib/config";
 
 /** A hockey sweater with a number or letter on it. */
 export function Jersey({ color, stripe, text, className }: { color: string; stripe: string; text: string; className?: string }) {
@@ -23,6 +23,20 @@ export function Jersey({ color, stripe, text, className }: { color: string; stri
 /** Lucas, Connie and Marc as little Leafs sweaters. */
 export function FamilyAvatar({ id, className }: { id: string; className?: string }) {
   const name = PLAYERS.find((p) => p.id === id)?.name ?? "?";
+  const photo = PHOTOS[id];
+  if (photo)
+    return (
+      <svg viewBox="0 0 100 100" className={className} role="img" aria-label={name}>
+        <defs>
+          <clipPath id={`fam-${id}`}>
+            <circle cx="50" cy="50" r="46" />
+          </clipPath>
+        </defs>
+        <circle cx="50" cy="50" r="49" fill="#00205b" />
+        <image href={photo} x="4" y="4" width="92" height="92" clipPath={`url(#fam-${id})`} preserveAspectRatio="xMidYMid slice" />
+        <circle cx="50" cy="50" r="47" fill="none" stroke="#fff" strokeWidth="3" />
+      </svg>
+    );
   return <Jersey color="#00205b" stripe="#ffffff" text={name[0]} className={className} />;
 }
 

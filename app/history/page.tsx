@@ -18,8 +18,8 @@ export default async function History() {
   const titles = Object.fromEntries(PLAYERS.map((p) => [p.id, 0])) as Record<PlayerId, number>;
   const allTime = { ...current };
   for (const s of PAST_SEASONS) {
-    for (const w of winners(s.points)) titles[w]++;
-    for (const p of PLAYERS) allTime[p.id] += s.points[p.id] ?? 0;
+    for (const w of s.champion) titles[w]++;
+    for (const p of PLAYERS) allTime[p.id] += s.points?.[p.id] ?? 0;
   }
   const ranked = [...PLAYERS].sort((a, b) => titles[b.id] - titles[a.id] || allTime[b.id] - allTime[a.id]);
 
@@ -40,7 +40,7 @@ export default async function History() {
               <b>{p.name}</b>
               <div className="cups">{titles[p.id] ? "🏆".repeat(titles[p.id]) : "—"}</div>
               <small className="muted">
-                {titles[p.id]} title{titles[p.id] === 1 ? "" : "s"} · {allTime[p.id]} pts all-time
+                {titles[p.id]} title{titles[p.id] === 1 ? "" : "s"} · {allTime[p.id]} pts on record
               </small>
             </div>
           ))}
@@ -87,11 +87,11 @@ export default async function History() {
                   )}
                 </td>
                 {PLAYERS.map((p) => (
-                  <td key={p.id} className={`r ${winners(s.points).includes(p.id) ? "hit" : ""}`}>
-                    {s.points[p.id] ?? "–"}
+                  <td key={p.id} className={`r ${s.champion.includes(p.id) ? "hit" : ""}`}>
+                    {s.points?.[p.id] ?? "–"}
                   </td>
                 ))}
-                <td>🏆 {winners(s.points).map(playerName).join(", ")}</td>
+                <td>🏆 {s.champion.map(playerName).join(", ")}</td>
               </tr>
             ))}
           </tbody>

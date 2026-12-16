@@ -6,6 +6,12 @@ export const PLAYERS = [
   { id: "marc", name: "Marc" },
 ] as const;
 
+/** Family photos in public/family. Anyone without one shows a jersey with their initial. */
+export const PHOTOS: Partial<Record<string, string>> = {
+  connie: "/family/connie.jpg",
+  marc: "/family/marc.jpg",
+};
+
 export type PlayerId = (typeof PLAYERS)[number]["id"];
 
 /** Can enter guesses for past games (backfill) and reset PINs. */
