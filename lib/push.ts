@@ -142,19 +142,16 @@ export async function checkGame(
   const already = await sentKeys(gameId);
   const store = getStore();
   const fresh = plan.filter((p) => !already.has(p.key));
+  const sentNow: Push[] = [];
   for (const p of fresh) {
+    // A one-person push waits until that person has turned notifications on (e.g. "your turn").
+    if (p.to.length === 1 && (await subscriptions(p.to[0])).length === 0) continue;
     // Mark first so two ticks at once don't double up.
-    for (const k of [p.key, ...(p.covers ?? [])])
-      await store.sadd(`notified:${gameId}`, k);
-    for (const to of p.to)
-      await sendTo(to, {
-        title: p.title,
-        body: p.body,
-        url: p.url,
-        tag: `${gameId}:${p.key}`,
-      });
+    for (const k of [p.key, ...(p.covers ?? [])]) await store.sadd(`notified:${gameId}`, k);
+    for (const to of p.to) await sendTo(to, { title: p.title, body: p.body, url: p.url, tag: `${gameId}:${p.key}` });
+    sentNow.push(p);
   }
-  return fresh;
+  return sentNow;
 }
 
 /** Run every minute (cron) and whenever someone has the app open. Throttled. */
