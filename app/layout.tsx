@@ -4,6 +4,9 @@ import Link from "next/link";
 import { currentPlayer } from "@/lib/auth";
 import { playerName } from "@/lib/config";
 import Tabs from "@/components/Tabs";
+import { getSchedule, isFinal } from "@/lib/nhl";
+import { pickFeaturedGame } from "@/lib/pick";
+import { isToday } from "@/lib/format";
 import { FamilyAvatar } from "@/components/Jersey";
 import "./globals.css";
 
@@ -24,6 +27,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     me = await currentPlayer();
   } catch {
     /* database not configured yet; pages show the error */
+  }
+  let firstLabel = "Next game";
+  try {
+    const g = pickFeaturedGame(await getSchedule());
+    if (g && isToday(g.startTimeUTC)) firstLabel = "Tonight";
+    else if (g && isFinal(g.state)) firstLabel = "Last game";
+  } catch {
+    /* NHL API unreachable; keep the default label */
   }
   return (
     <html lang="en" className={`${body.variable} ${display.variable} ${score.variable}`}>
@@ -47,7 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               )}
             </Link>
           </div>
-          <Tabs />
+          <Tabs firstLabel={firstLabel} />
         </header>
         <main>{children}</main>
       </body>

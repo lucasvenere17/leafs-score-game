@@ -203,3 +203,9 @@ test("parseBingNewsRss unwraps links and builds thumbnails", async () => {
   assert.equal(n.source, "Yardbarker");
   assert.equal(n.image, "https://www.bing.com/th?id=ONUT.abc&pid=News&w=240&h=160&c=14");
 });
+
+test("channelIdFromPage picks the page owner, not a featured channel", async () => {
+  const { channelIdFromPage } = await import("../lib/media.ts");
+  const html = `..."channelId":"UCmarliesmarliesmarlies1"... "externalId":"UCleafsleafsleafsleafs12" ...`;
+  assert.equal(channelIdFromPage(html), "UCleafsleafsleafsleafs12");
+});

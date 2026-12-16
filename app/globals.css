@@ -266,3 +266,9 @@ select{padding:8px;border-radius:8px;border:1px solid var(--line);font-size:14px
 @keyframes luDrop{from{opacity:0;transform:translateY(-10px) scaleY(.96)}to{opacity:1;transform:none}}
 .lineup summary{background:rgba(255,255,255,.06);border-radius:10px;padding:4px 8px}
 .lineup summary:hover{background:rgba(255,255,255,.1)}
+/* TV network logos on the schedule */
+.tv{display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:150px;vertical-align:middle}
+.tv-chip{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 6px;background:#fff;border-radius:5px}
+.tv-chip img{height:12px;width:auto;display:block}
+.tv-chip b{font:700 9px/1 var(--font-body);color:#00205b;letter-spacing:.02em}
+.tv-chip.text{font:800 10px/1 var(--font-body);color:#00205b}

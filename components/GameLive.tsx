@@ -5,7 +5,7 @@ import { ADMIN, PLAYERS, POINTS, playerName, type PlayerId } from "@/lib/config"
 import type { GameView } from "@/lib/game";
 import { darkLogo, isFinal, isLive, leafs, opponent, type GameSnapshot, type RosterPlayer, type TeamSide } from "@/lib/nhl";
 import { isSkip, KIND_LABEL, KINDS, sameGuess, type Guess, type GuessKind, type ScoreGuess, type ScorerGuess, type WindowStatus } from "@/lib/rules";
-import { fmtDate, fmtTime, periodLabel } from "@/lib/format";
+import { fmtDate, fmtTime, isToday, periodLabel } from "@/lib/format";
 import { FamilyAvatar, Jersey, MAPLE_LEAF } from "./Jersey";
 
 type View = GameView & { me: PlayerId | null };
@@ -24,7 +24,7 @@ const WINDOW_TEXT: Record<GuessKind, Partial<Record<WindowStatus, string>>> = {
   pre: { open: "Guess the official final score. Locks at puck drop.", locked: "Locked at puck drop." },
   int2: {
     upcoming: "Opens at the 2nd intermission.",
-    open: "Guess the final again. You can reuse a pre-game score. Locks when the 3rd starts.",
+    open: "Guess the final again. You can reuse a 1st period score. Locks when the 3rd starts.",
     locked: "Locked.",
   },
   ot: {
@@ -137,13 +137,13 @@ export default function GameLive({ gameId, initial }: { gameId: number; initial:
         })}
 
       <div className="card">
-        <h2>{final ? "Results" : "Tonight's guesses"}</h2>
+        <h2>{final ? "Results" : isToday(s.startTimeUTC) ? "Tonight's guesses" : "Guesses"}</h2>
         <table>
           <thead>
             <tr>
               <th>Player</th>
-              <th>Pre</th>
-              <th>2nd int.</th>
+              <th>1st</th>
+              <th>3rd</th>
               <th>OT</th>
               {view.result && <th className="r">Pts</th>}
             </tr>
@@ -197,7 +197,7 @@ function Hero({ view }: { view: View }) {
   const final = isFinal(s.state);
   const pre = !live && !final;
   const tag = pre ? (
-    <span className="tag">{s.state === "PRE" ? "Warmups" : "Game night"}</span>
+    <span className="tag">{s.state === "PRE" ? "Warmups" : isToday(s.startTimeUTC) ? "Game night" : "Next game"}</span>
   ) : live ? (
     <span className="tag live">● Live</span>
   ) : (
@@ -316,7 +316,7 @@ function LineupBlock({ view }: { view: View }) {
     <details className="lineup">
       <summary>
         <span>
-          Tonight&apos;s lineup <span className="lu-chev">▾</span>
+          {isToday(s.startTimeUTC) ? "Tonight\u2019s lineup" : "Lineup"} <span className="lu-chev">▾</span>
         </span>
         <span className={`tag ${confirmed ? "final" : ""}`}>{confirmed ? "Confirmed" : "Projected"}</span>
       </summary>
@@ -472,11 +472,18 @@ function myTurnOrEditable(view: View, k: GuessKind) {
 
 function OrderCard({ view, gameId, onSaved }: { view: View; gameId: number; onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   return (
     <div className="card">
       <div className="head">
         <h2>Guess order</h2>
-        <span className="sm muted">Rotates every game</span>
+        {view.me === ADMIN && !editing ? (
+          <button type="button" className="mini-btn" onClick={() => setEditing(true)}>
+            Change
+          </button>
+        ) : (
+          <span className="sm muted">Rotates every game</span>
+        )}
       </div>
       <div className="order">
         {view.order.map((p, i) => (
@@ -487,9 +494,9 @@ function OrderCard({ view, gameId, onSaved }: { view: View; gameId: number; onSa
         ))}
       </div>
       <p className="sm muted" style={{ margin: 0 }}>
-        Same order every round tonight. Nobody can repeat a score (or OT pick) already taken in that round.
+        {playerName(view.order[0])} goes first this game, set automatically by the rotation. Same order every round. Nobody can repeat a score (or OT pick) already taken in that round.
       </p>
-      {view.me === ADMIN && (
+      {view.me === ADMIN && editing && (
         <p className="sm" style={{ marginBottom: 0 }}>
           Who goes first?{" "}
           <select
@@ -503,6 +510,7 @@ function OrderCard({ view, gameId, onSaved }: { view: View; gameId: number; onSa
                 body: JSON.stringify({ player: e.target.value }),
               });
               setBusy(false);
+              setEditing(false);
               onSaved();
             }}
           >

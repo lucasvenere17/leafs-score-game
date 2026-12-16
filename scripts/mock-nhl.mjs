@@ -74,8 +74,8 @@ function schedule() {
     ...early,
     ...past.map((g) => ({ id: g.id, gameType: 2, startTimeUTC: g.start, gameState: "OFF", homeTeam: { ...g.home, score: g.hs }, awayTeam: { ...g.away, score: g.as }, gameOutcome: { lastPeriodType: g.lp } })),
     { id: LIVE_ID, gameType: 2, startTimeUTC: day(0, 0), gameState: s.st, homeTeam: { ...TOR, score: s.h }, awayTeam: { ...BOS, score: s.a }, gameOutcome: s.lp ? { lastPeriodType: s.lp } : undefined },
-    { id: 2026020610, gameType: 2, startTimeUTC: day(2, 0), gameState: "FUT", homeTeam: MTL, awayTeam: TOR, tvBroadcasts: [{ countryCode: "CA", network: "SN" }] },
-    { id: 2026020620, gameType: 2, startTimeUTC: day(20, 0), gameState: "FUT", homeTeam: TOR, awayTeam: MTL, tvBroadcasts: [{ countryCode: "CA", network: "CBC" }] },
+    { id: 2026020610, gameType: 2, startTimeUTC: day(2, 0), gameState: "FUT", homeTeam: MTL, awayTeam: TOR, tvBroadcasts: [{ countryCode: "CA", network: "SNO" }, { countryCode: "CA", network: "TSN4" }, { countryCode: "CA", network: "TVAS" }] },
+    { id: 2026020620, gameType: 2, startTimeUTC: day(20, 0), gameState: "FUT", homeTeam: TOR, awayTeam: MTL, tvBroadcasts: [{ countryCode: "CA", network: "CBC" }, { countryCode: "CA", network: "SN" }, { countryCode: "CA", network: "City" }, { countryCode: "CA", network: "Prime" }] },
   ];
   return { games };
 }

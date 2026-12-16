@@ -81,15 +81,27 @@ export async function getNews(limit = 12): Promise<NewsItem[]> {
     .slice(0, limit);
 }
 
+/** The page owner's channel id, not one of the channels it features. */
+export function channelIdFromPage(html: string): string | undefined {
+  return (
+    html.match(/"externalId":"(UC[\w-]{22})"/)?.[1] ??
+    html.match(/feeds\/videos\.xml\?channel_id=(UC[\w-]{22})/)?.[1] ??
+    html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/)?.[1] ??
+    html.match(/<meta itemprop="identifier" content="(UC[\w-]{22})"/)?.[1]
+  );
+}
+
 async function leafsChannelId(): Promise<string> {
   if (MEDIA.leafsYouTubeChannelId) return MEDIA.leafsYouTubeChannelId;
   const store = getStore();
-  const cached = await store.get<string>("yt:leafs");
+  // v2 key: an earlier version could cache another channel's id (the first "channelId" on the page
+  // can belong to a featured channel such as the Marlies).
+  const cached = await store.get<string>("yt:leafs:v2");
   if (cached) return cached;
   const html = await getText(`https://www.youtube.com/${MEDIA.leafsYouTube}`, 86400);
-  const id = html.match(/"channelId":"(UC[\w-]{22})"/)?.[1] ?? html.match(/channel\/(UC[\w-]{22})/)?.[1];
+  const id = channelIdFromPage(html);
   if (!id) throw new Error("Couldn't find the Leafs YouTube channel");
-  await store.set("yt:leafs", id);
+  await store.set("yt:leafs:v2", id);
   return id;
 }
 
@@ -106,11 +118,13 @@ export function parseYouTubeRss(xml: string): VideoItem[] {
   });
 }
 
+const NOT_LEAFS = /marlies|\bAHL\b|calder cup/i;
 const PRESSER = /press|media availability|availability|post[- ]?game|pre[- ]?game|practice|morning skate|hiller|speaks|talks|reacts/i;
 
 export async function getLeafsVideos(): Promise<{ pressers: VideoItem[]; latest: VideoItem[] }> {
   const id = await leafsChannelId();
-  const all = parseYouTubeRss(await getText(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, 900));
+  // The Leafs channel also posts Toronto Marlies (AHL) videos; keep only the big club.
+  const all = parseYouTubeRss(await getText(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, 900)).filter((v) => !NOT_LEAFS.test(v.title));
   return { pressers: all.filter((v) => PRESSER.test(v.title)).slice(0, 8), latest: all.filter((v) => !PRESSER.test(v.title)).slice(0, 6) };
 }
 

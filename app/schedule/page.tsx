@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ScrollToNext from "@/components/ScrollToNext";
+import TvLogos from "@/components/TvLogos";
 import { FamilyAvatar } from "@/components/Jersey";
 import { playerName } from "@/lib/config";
 import { fmtDate, fmtMonth, fmtTime } from "@/lib/format";
@@ -65,7 +66,7 @@ export default async function Schedule() {
                     <span className="sm muted">{suffix(g.lastPeriodType)}</span>
                   </>
                 )}
-                {!final && !live && <span className="sm muted">{g.tv.join(", ")}</span>}
+                {!final && !live && <TvLogos tv={g.tv} />}
               </div>
               {s && (s.history || s.lines.some((l) => Object.keys(l.guesses).length)) && (
                 <div className="chips">

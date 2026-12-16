@@ -6,8 +6,8 @@ export type GuessKind = "pre" | "int2" | "ot";
 export const KINDS: GuessKind[] = ["pre", "int2", "ot"];
 
 export const KIND_LABEL: Record<GuessKind, string> = {
-  pre: "Pre-game final score",
-  int2: "2nd intermission final score",
+  pre: "1st period score",
+  int2: "3rd period score",
   ot: "Overtime goal scorer",
 };
 

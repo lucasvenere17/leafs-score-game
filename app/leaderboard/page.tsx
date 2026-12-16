@@ -7,7 +7,7 @@ import { isSkip, KINDS, type Guess, type GuessKind, type ScoreGuess, type Scorer
 
 export const dynamic = "force-dynamic";
 
-const KIND_SHORT: Record<GuessKind, string> = { pre: "Pre-game score", int2: "2nd int. score", ot: "OT scorer" };
+const KIND_SHORT: Record<GuessKind, string> = { pre: "1st period score", int2: "3rd period score", ot: "OT scorer" };
 const KIND_COLOR: Record<GuessKind, string> = { pre: "#ffffff", int2: "#3d7bff", ot: "#ffc72c" };
 
 export default async function Leaderboard() {
@@ -100,7 +100,7 @@ export default async function Leaderboard() {
       </div>
 
       <div className="card">
-        <h2>Who scored when</h2>
+        <h2>Scoring history</h2>
         {log.length === 0 && <p className="muted">No points yet. Somebody nail a final score!</p>}
         <table>
           <tbody>
