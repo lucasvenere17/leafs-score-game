@@ -183,3 +183,14 @@ test("parses Daily Faceoff line data", () => {
   assert.equal(lu.updated, "2026-12-16T17:00:00Z");
   assert.equal(parseLineup("<html></html>"), null);
 });
+
+test("parsePlaylistPage reads the live item and past episodes", async () => {
+  const { parsePlaylistPage } = await import("../lib/media.ts");
+  const html =
+    'x"playlistVideoRenderer":{"videoId":"Wf3hp4O2Q6E","title":{"runs":[{"text":"Real Kyper \\u0026 Bourne | December 16, 2026"}]},"thumbnailOverlays":[{"thumbnailOverlayTimeStatusRenderer":{"style":"LIVE"}}]}' +
+    '"playlistVideoRenderer":{"videoId":"uVyqd_TkXdM","title":{"runs":[{"text":"Is Gavin McKenna Ready For More? | Real Kyper \\u0026 Bourne"}]},"lengthText":"1:59:26"}';
+  const items = parsePlaylistPage(html);
+  assert.equal(items.length, 2);
+  assert.deepEqual(items[0], { id: "Wf3hp4O2Q6E", title: "Real Kyper & Bourne | December 16, 2026", live: true });
+  assert.equal(items[1].live, false);
+});

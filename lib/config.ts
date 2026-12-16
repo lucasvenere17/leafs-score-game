@@ -49,6 +49,8 @@ export const MEDIA = {
     days: [1, 2, 3, 4, 5],
     startHour: 16,
     endHour: 18,
-    watchUrl: "https://www.youtube.com/results?search_query=Real+Kyper+%26+Bourne+live&sp=EgJAAQ%253D%253D",
+    // Sportsnet's "Real Kyper & Bourne" playlist. The live show sits at the top while on air.
+    playlistId: "PLo12SYwt93STG3ZqvPlRPZ2gV-bUAUdZo",
+    playlistUrl: "https://www.youtube.com/playlist?list=PLo12SYwt93STG3ZqvPlRPZ2gV-bUAUdZo",
   },
 };

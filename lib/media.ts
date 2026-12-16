@@ -85,3 +85,62 @@ export async function getLeafsVideos(): Promise<{ pressers: VideoItem[]; latest:
   const all = parseYouTubeRss(await getText(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, 900));
   return { pressers: all.filter((v) => PRESSER.test(v.title)).slice(0, 8), latest: all.filter((v) => !PRESSER.test(v.title)).slice(0, 6) };
 }
+
+export interface KBEpisodes {
+  /** Newest episode; while on air this is the live stream. */
+  newest: VideoItem | null;
+  /** True when YouTube marks the newest item as live right now. */
+  live: boolean;
+  past: VideoItem[];
+}
+
+const unjson = (s: string) => {
+  try {
+    return JSON.parse(`"${s}"`) as string;
+  } catch {
+    return s;
+  }
+};
+
+/** Reads the items at the top of a YouTube playlist page. */
+export function parsePlaylistPage(html: string): { id: string; title: string; live: boolean }[] {
+  const out: { id: string; title: string; live: boolean }[] = [];
+  for (const part of html.split(/"(?:playlistVideoRenderer|lockupViewModel)":/).slice(1)) {
+    const chunk = part.slice(0, 8000);
+    const id = chunk.match(/"(?:videoId|contentId)":"([\w-]{11})"/)?.[1];
+    if (!id || out.some((o) => o.id === id)) continue;
+    const raw = chunk.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/)?.[1] ?? chunk.match(/"content":"((?:[^"\\]|\\.)*)"/)?.[1] ?? "";
+    out.push({ id, title: unjson(raw), live: /"style":"LIVE"|BADGE_STYLE_TYPE_LIVE_NOW|THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE/.test(chunk) });
+  }
+  return out;
+}
+
+const kbVideo = (id: string, title: string, published = ""): VideoItem => ({
+  id,
+  title,
+  published,
+  thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+  url: `https://www.youtube.com/watch?v=${id}&list=${MEDIA.kyperBourne.playlistId}`,
+});
+
+export async function getKyperBourne(onAirWindow: boolean): Promise<KBEpisodes> {
+  const pl = MEDIA.kyperBourne.playlistId;
+  // The playlist page shows the live stream right away; the RSS feed can lag behind.
+  try {
+    const items = parsePlaylistPage(await getText(`https://www.youtube.com/playlist?list=${pl}&hl=en`, onAirWindow ? 120 : 1800));
+    if (items.length) {
+      const [first, ...rest] = items;
+      return {
+        newest: kbVideo(first.id, first.title),
+        live: first.live,
+        past: (first.live ? rest : items).slice(0, 4).map((i) => kbVideo(i.id, i.title)),
+      };
+    }
+  } catch {
+    /* fall back to RSS */
+  }
+  const rss = parseYouTubeRss(await getText(`https://www.youtube.com/feeds/videos.xml?playlist_id=${pl}`, 900)).map((v) =>
+    kbVideo(v.id, v.title, v.published),
+  );
+  return { newest: rss[0] ?? null, live: false, past: rss.slice(0, 4) };
+}

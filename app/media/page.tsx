@@ -1,6 +1,7 @@
 import KyperBourne from "@/components/KyperBourne";
+import { kyperBourneStatus } from "@/lib/showtime";
 import { fmtDate, fmtTime } from "@/lib/format";
-import { getLeafsVideos, getNews, type NewsItem, type VideoItem } from "@/lib/media";
+import { getKyperBourne, getLeafsVideos, getNews, type NewsItem, type VideoItem } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
@@ -29,13 +30,15 @@ function Videos({ items }: { items: VideoItem[] }) {
 }
 
 export default async function Media() {
-  const [news, videos] = await Promise.all([
+  const nearShow = Math.abs(kyperBourneStatus(Date.now()).start - Date.now()) < 3 * 36e5 || kyperBourneStatus(Date.now()).live;
+  const [news, videos, kb] = await Promise.all([
     getNews().catch((e: Error) => e),
     getLeafsVideos().catch((e: Error) => e),
+    getKyperBourne(nearShow).catch(() => null),
   ]);
   return (
     <>
-      <KyperBourne />
+      <KyperBourne eps={kb} />
 
       <div className="card">
         <h2>Pressers &amp; availability</h2>
