@@ -1,0 +1,185 @@
+// Thin wrapper around the NHL's public web API (api-web.nhle.com).
+import { TEAM } from "./config.ts";
+
+const BASE = process.env.NHL_API_BASE ?? "https://api-web.nhle.com/v1";
+
+type Localized = string | { default: string } | undefined | null;
+const txt = (v: Localized): string =>
+  v == null ? "" : typeof v === "string" ? v : v.default ?? "";
+
+export type GameState = "FUT" | "PRE" | "LIVE" | "CRIT" | "FINAL" | "OFF" | string;
+
+export interface TeamSide {
+  id: number;
+  abbrev: string;
+  name: string;
+  place: string;
+  logo: string;
+  score: number | null;
+  sog: number | null;
+}
+
+export interface ScheduleGame {
+  id: number;
+  gameType: number;
+  startTimeUTC: string;
+  state: GameState;
+  scheduleState: string;
+  home: TeamSide;
+  away: TeamSide;
+  leafsHome: boolean;
+  lastPeriodType: string | null;
+  tv: string[];
+}
+
+export interface Goal {
+  period: number;
+  periodType: string;
+  time: string;
+  playerId: number;
+  name: string;
+  teamAbbrev: string;
+}
+
+export interface RosterPlayer {
+  playerId: number;
+  name: string;
+  number: number | null;
+  pos: string;
+  teamAbbrev: string;
+  headshot: string;
+}
+
+export interface GameSnapshot {
+  id: number;
+  gameType: number;
+  startTimeUTC: string;
+  state: GameState;
+  period: number;
+  periodType: string;
+  inIntermission: boolean;
+  timeRemaining: string;
+  secondsRemaining: number;
+  home: TeamSide;
+  away: TeamSide;
+  leafsHome: boolean;
+  goals: Goal[];
+  lastPeriodType: string | null;
+  roster: RosterPlayer[];
+  fetchedAt: string;
+}
+
+export const isLive = (s: GameState) => s === "LIVE" || s === "CRIT";
+export const isFinal = (s: GameState) => s === "FINAL" || s === "OFF";
+export const isPregame = (s: GameState) => !isLive(s) && !isFinal(s);
+
+export const leafs = (g: { home: TeamSide; away: TeamSide; leafsHome: boolean }) =>
+  g.leafsHome ? g.home : g.away;
+export const opponent = (g: { home: TeamSide; away: TeamSide; leafsHome: boolean }) =>
+  g.leafsHome ? g.away : g.home;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function side(t: any): TeamSide {
+  return {
+    id: t?.id ?? 0,
+    abbrev: t?.abbrev ?? "",
+    name: txt(t?.commonName) || txt(t?.name),
+    place: txt(t?.placeName),
+    logo: t?.logo ?? `https://assets.nhle.com/logos/nhl/svg/${t?.abbrev}_light.svg`,
+    score: typeof t?.score === "number" ? t.score : null,
+    sog: typeof t?.sog === "number" ? t.sog : null,
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function parseScheduleGame(g: any): ScheduleGame {
+  const home = side(g.homeTeam);
+  const away = side(g.awayTeam);
+  return {
+    id: g.id,
+    gameType: g.gameType,
+    startTimeUTC: g.startTimeUTC,
+    state: g.gameState,
+    scheduleState: g.gameScheduleState ?? "OK",
+    home,
+    away,
+    leafsHome: home.abbrev === TEAM,
+    lastPeriodType: g.gameOutcome?.lastPeriodType ?? null,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    tv: (g.tvBroadcasts ?? []).filter((b: any) => b.countryCode === "CA").map((b: any) => b.network),
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function parsePlayByPlay(d: any): GameSnapshot {
+  const home = side(d.homeTeam);
+  const away = side(d.awayTeam);
+  const abbrevById = new Map<number, string>([
+    [home.id, home.abbrev],
+    [away.id, away.abbrev],
+  ]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const roster: RosterPlayer[] = (d.rosterSpots ?? []).map((r: any) => ({
+    playerId: r.playerId,
+    name: `${txt(r.firstName)} ${txt(r.lastName)}`.trim(),
+    number: r.sweaterNumber ?? null,
+    pos: r.positionCode ?? "",
+    teamAbbrev: abbrevById.get(r.teamId) ?? "",
+    headshot: r.headshot ?? "",
+  }));
+  const nameById = new Map(roster.map((r) => [r.playerId, r.name]));
+  const goals: Goal[] = (d.plays ?? [])
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .filter((p: any) => p.typeDescKey === "goal" && p.periodDescriptor?.periodType !== "SO")
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .map((p: any) => {
+      const id = p.details?.scoringPlayerId;
+      return {
+        period: p.periodDescriptor?.number ?? 0,
+        periodType: p.periodDescriptor?.periodType ?? "REG",
+        time: p.timeInPeriod ?? "",
+        playerId: id,
+        name: nameById.get(id) ?? `#${id}`,
+        teamAbbrev: abbrevById.get(p.details?.eventOwnerTeamId) ?? "",
+      };
+    });
+  return {
+    id: d.id,
+    gameType: d.gameType,
+    startTimeUTC: d.startTimeUTC,
+    state: d.gameState,
+    period: d.periodDescriptor?.number ?? 0,
+    periodType: d.periodDescriptor?.periodType ?? "REG",
+    inIntermission: !!d.clock?.inIntermission,
+    timeRemaining: d.clock?.timeRemaining ?? "",
+    secondsRemaining: d.clock?.secondsRemaining ?? 0,
+    home,
+    away,
+    leafsHome: home.abbrev === TEAM,
+    goals,
+    lastPeriodType: d.gameOutcome?.lastPeriodType ?? null,
+    roster,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+async function getJson(path: string, revalidate: number | false) {
+  const res = await fetch(`${BASE}${path}`, {
+    ...(revalidate === false ? { cache: "no-store" as const } : { next: { revalidate } }),
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error(`NHL API ${path} returned ${res.status}`);
+  return res.json();
+}
+
+/** Regular-season Leafs games for the current season. */
+export async function getSchedule(): Promise<ScheduleGame[]> {
+  const d = await getJson(`/club-schedule-season/${TEAM}/now`, 30);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (d.games ?? []).map(parseScheduleGame).filter((g: ScheduleGame) => g.gameType === 2);
+}
+
+/** Live (uncached) snapshot of one game. */
+export async function getGame(id: number | string): Promise<GameSnapshot> {
+  return parsePlayByPlay(await getJson(`/gamecenter/${id}/play-by-play`, false));
+}
