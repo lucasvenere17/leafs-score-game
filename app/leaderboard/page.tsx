@@ -123,6 +123,10 @@ export default async function Leaderboard() {
           </tbody>
         </table>
       </div>
+
+      <Link href="/history" className="btn go" style={{ width: "100%", textAlign: "center" }}>
+        🏆 League history: all-time titles
+      </Link>
     </>
   );
 }

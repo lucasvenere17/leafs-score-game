@@ -1,0 +1,79 @@
+import KyperBourne from "@/components/KyperBourne";
+import { fmtDate, fmtTime } from "@/lib/format";
+import { getLeafsVideos, getNews, type NewsItem, type VideoItem } from "@/lib/media";
+
+export const dynamic = "force-dynamic";
+
+const ago = (iso: string) => {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 6e4);
+  if (m < 60) return `${m}m ago`;
+  if (m < 60 * 24) return `${Math.round(m / 60)}h ago`;
+  return fmtDate(iso);
+};
+
+function Videos({ items }: { items: VideoItem[] }) {
+  return (
+    <div className="vids">
+      {items.map((v) => (
+        <a key={v.id} className="vid" href={v.url} target="_blank" rel="noreferrer">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={v.thumb} alt="" loading="lazy" />
+          <b>{v.title}</b>
+          <small className="muted">
+            {fmtDate(v.published)} · {fmtTime(v.published)}
+          </small>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+export default async function Media() {
+  const [news, videos] = await Promise.all([
+    getNews().catch((e: Error) => e),
+    getLeafsVideos().catch((e: Error) => e),
+  ]);
+  return (
+    <>
+      <KyperBourne />
+
+      <div className="card">
+        <h2>Pressers &amp; availability</h2>
+        {videos instanceof Error ? (
+          <p className="err sm">Couldn&apos;t load Leafs videos: {videos.message}</p>
+        ) : videos.pressers.length ? (
+          <Videos items={videos.pressers} />
+        ) : (
+          <p className="muted sm">No recent press conferences.</p>
+        )}
+      </div>
+
+      <div className="card">
+        <h2>Latest news</h2>
+        {news instanceof Error ? (
+          <p className="err sm">Couldn&apos;t load news: {news.message}</p>
+        ) : (
+          <ul className="news">
+            {(news as NewsItem[]).map((n) => (
+              <li key={n.link}>
+                <a href={n.link} target="_blank" rel="noreferrer">
+                  {n.title}
+                </a>
+                <small className="muted">
+                  {n.source} · {ago(n.published)}
+                </small>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {!(videos instanceof Error) && videos.latest.length > 0 && (
+        <div className="card">
+          <h2>More from the Leafs</h2>
+          <Videos items={videos.latest} />
+        </div>
+      )}
+    </>
+  );
+}

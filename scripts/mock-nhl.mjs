@@ -86,7 +86,7 @@ http.createServer((req, res) => {
   if (url.startsWith("/phase/")) { phase = url.split("/")[2]; body = { phase }; }
   else if (url.includes("/club-schedule-season/")) body = schedule();
   else if (url.includes("/standings/now"))
-    body = { standings: [["TOR", 19, 10, 4], ["BOS", 17, 13, 3], ["MTL", 15, 14, 4]].map(([a, w, l, o]) => ({ teamAbbrev: { default: a }, wins: w, losses: l, otLosses: o })) };
+    body = { standings: [["TOR", 19, 10, 4], ["FLA", 20, 11, 2], ["TBL", 18, 12, 3], ["BOS", 17, 13, 3], ["DET", 16, 14, 3], ["MTL", 15, 14, 4], ["OTT", 14, 15, 4], ["BUF", 12, 17, 4]].map(([a, w, l, o], i) => ({ teamAbbrev: { default: a }, teamCommonName: { default: a }, teamLogo: `https://assets.nhle.com/logos/nhl/svg/${a}_light.svg`, divisionName: "Atlantic", conferenceName: "Eastern", gamesPlayed: w + l + o, wins: w, losses: l, otLosses: o, points: w * 2 + o, goalDifferential: 10 - i * 3, streakCode: "W", streakCount: 2, l10Wins: 6, l10Losses: 3, l10OtLosses: 1, divisionSequence: i + 1, conferenceSequence: i + 1, leagueSequence: i + 2, wildcardSequence: i > 2 ? i - 2 : 0 })).sort((a, b) => b.points - a.points).map((t, i) => ({ ...t, divisionSequence: i + 1, conferenceSequence: i + 1, wildcardSequence: i > 2 ? i - 2 : 0 })) };
   else { const m = url.match(/gamecenter\/(\d+)\/play-by-play/); if (m) body = pbp(Number(m[1])); }
   res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body ?? { error: "not found" }));

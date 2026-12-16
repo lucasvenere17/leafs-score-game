@@ -137,3 +137,49 @@ test("OT picks can't repeat a player", () => {
   assert.match(turnProblem("ot", "connie", p(34), order, { lucas: p(34) })!, /already picked/);
   assert.equal(turnProblem("ot", "connie", p(88), order, { lucas: p(34) }), null);
 });
+
+import { kyperBourneStatus } from "../lib/showtime.ts";
+
+test("Kyper & Bourne: weekdays 4-6 PM Toronto", () => {
+  // Wed Dec 16 2026, 3:00 PM Toronto (20:00 UTC) -> starts 4 PM same day
+  let s = kyperBourneStatus(Date.parse("2026-12-16T20:00:00Z"));
+  assert.equal(s.live, false);
+  assert.equal(new Date(s.start).toISOString(), "2026-12-16T21:00:00.000Z");
+  // 5 PM -> live
+  assert.equal(kyperBourneStatus(Date.parse("2026-12-16T22:00:00Z")).live, true);
+  // Friday 7 PM -> next Monday 4 PM
+  s = kyperBourneStatus(Date.parse("2026-12-19T00:00:00Z"));
+  assert.equal(new Date(s.start).toISOString(), "2026-12-21T21:00:00.000Z");
+  // Summer (EDT)
+  s = kyperBourneStatus(Date.parse("2027-06-01T12:00:00Z"));
+  assert.equal(new Date(s.start).toISOString(), "2027-06-01T20:00:00.000Z");
+});
+
+import { parseNewsRss, parseYouTubeRss } from "../lib/media.ts";
+import { parseLineup } from "../lib/lineup.ts";
+
+test("parses Google News and YouTube feeds", () => {
+  const news = parseNewsRss(`<rss><channel><item><title>Matthews scores twice as Leafs beat Bruins - TSN</title><link>https://x/1</link><pubDate>Wed, 16 Dec 2026 03:00:00 GMT</pubDate><source url="https://tsn.ca">TSN</source></item></channel></rss>`);
+  assert.equal(news[0].title, "Matthews scores twice as Leafs beat Bruins");
+  assert.equal(news[0].source, "TSN");
+  const vids = parseYouTubeRss(`<feed><entry><yt:videoId>abc123</yt:videoId><title>Craig Berube | Post Game &amp; Media</title><published>2026-12-16T04:00:00+00:00</published></entry></feed>`);
+  assert.equal(vids[0].id, "abc123");
+  assert.equal(vids[0].title, "Craig Berube | Post Game & Media");
+});
+
+test("parses Daily Faceoff line data", () => {
+  const data = { props: { pageProps: { combinations: { updatedAt: "2026-12-16T17:00:00Z", players: [
+    { name: "Matthew Knies", positionIdentifier: "lw", groupIdentifier: "f1" },
+    { name: "Auston Matthews", positionIdentifier: "c", groupIdentifier: "f1" },
+    { name: "William Nylander", positionIdentifier: "rw", groupIdentifier: "f1" },
+    { name: "Morgan Rielly", positionIdentifier: "ld", groupIdentifier: "d1" },
+    { name: "Chris Tanev", positionIdentifier: "rd", groupIdentifier: "d1" },
+    { name: "Joseph Woll", positionIdentifier: "g", groupIdentifier: "g1" },
+  ] } } } };
+  const lu = parseLineup(`<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script>`)!;
+  assert.deepEqual(lu.forwards[0].map((p) => p.name), ["Matthew Knies", "Auston Matthews", "William Nylander"]);
+  assert.equal(lu.defense[0].length, 2);
+  assert.equal(lu.goalies[0].name, "Joseph Woll");
+  assert.equal(lu.updated, "2026-12-16T17:00:00Z");
+  assert.equal(parseLineup("<html></html>"), null);
+});

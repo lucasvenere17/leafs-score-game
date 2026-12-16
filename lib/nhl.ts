@@ -197,3 +197,47 @@ export async function getRecords(): Promise<Record<string, string>> {
     (d.standings ?? []).map((t: any) => [txt(t.teamAbbrev), `${t.wins}-${t.losses}-${t.otLosses}`]),
   );
 }
+
+export interface StandingRow {
+  abbrev: string;
+  name: string;
+  logo: string;
+  division: string;
+  conference: string;
+  gp: number;
+  w: number;
+  l: number;
+  otl: number;
+  pts: number;
+  diff: number;
+  streak: string;
+  l10: string;
+  divRank: number;
+  confRank: number;
+  leagueRank: number;
+  wildcardRank: number;
+}
+
+export async function getStandings(): Promise<StandingRow[]> {
+  const d = await getJson("/standings/now", 600);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (d.standings ?? []).map((t: any) => ({
+    abbrev: txt(t.teamAbbrev),
+    name: txt(t.teamCommonName) || txt(t.teamName),
+    logo: t.teamLogo ?? `https://assets.nhle.com/logos/nhl/svg/${txt(t.teamAbbrev)}_light.svg`,
+    division: t.divisionName ?? "",
+    conference: t.conferenceName ?? "",
+    gp: t.gamesPlayed ?? 0,
+    w: t.wins ?? 0,
+    l: t.losses ?? 0,
+    otl: t.otLosses ?? 0,
+    pts: t.points ?? 0,
+    diff: t.goalDifferential ?? 0,
+    streak: t.streakCode ? `${t.streakCode}${t.streakCount ?? ""}` : "",
+    l10: t.l10Wins != null ? `${t.l10Wins}-${t.l10Losses}-${t.l10OtLosses}` : "",
+    divRank: t.divisionSequence ?? 0,
+    confRank: t.conferenceSequence ?? 0,
+    leagueRank: t.leagueSequence ?? 0,
+    wildcardRank: t.wildcardSequence ?? 0,
+  }));
+}

@@ -48,3 +48,20 @@ node scripts/mock-nhl.mjs
 NHL_API_BASE=http://localhost:4010/v1 npm run dev
 curl localhost:4010/phase/int2   # pre | p1 | int2 | p3 | endreg | ot | otgoal | final | finalso
 ```
+
+## Pages
+
+- **Tonight**: game-night preview (logos, records, countdown, lineup), live jumbotron score, guess rounds.
+- **Schedule**: the whole season, past results with everyone's points.
+- **Standings**: Leafs snapshot plus division, wild card, conference and league tables (NHL API).
+- **Media**: Real Kyper & Bourne countdown with a YouTube link (weekdays 4-6 PM), Leafs pressers and videos (Leafs YouTube channel feed), latest news (Google News).
+- **Points**: this season's leaderboard and a link to **League history** (past seasons live in `lib/league-history.ts`).
+
+### Data sources
+
+| What | Source |
+| --- | --- |
+| Scores, schedule, rosters, headshots, standings | NHL public API `api-web.nhle.com` |
+| Projected / confirmed lines | Daily Faceoff Leafs line combinations page; the NHL game roster confirms who dresses |
+| Pressers & videos | Leafs YouTube channel RSS (`@MapleLeafs`) |
+| News | Google News RSS search for "Maple Leafs" (TSN, Sportsnet, NHL.com, Toronto Star…) |

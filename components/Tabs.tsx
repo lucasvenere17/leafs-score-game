@@ -5,12 +5,14 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/", label: "Tonight" },
   { href: "/schedule", label: "Schedule" },
-  { href: "/leaderboard", label: "Leaderboard" },
+  { href: "/standings", label: "Standings" },
+  { href: "/media", label: "Media" },
+  { href: "/leaderboard", label: "Points" },
 ];
 
 export default function Tabs() {
   const path = usePathname();
-  const active = (href: string) => (href === "/" ? path === "/" || path.startsWith("/game") : path.startsWith(href));
+  const active = (href: string) => (href === "/" ? path === "/" || path.startsWith("/game") : path.startsWith(href) || (href === "/leaderboard" && path.startsWith("/history")));
   return (
     <nav className="tabs">
       {TABS.map((t) => (

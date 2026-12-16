@@ -3,6 +3,7 @@ import { HIDE_UNTIL_LOCK, PLAYERS, ROTATION_ANCHOR, type PlayerId } from "./conf
 import { getGame, getRecords, getSchedule, isFinal, type GameSnapshot, type ScheduleGame } from "./nhl.ts";
 import { KINDS, pointsFor, starterFor, toFinalResult, turnOrder, whoseTurn, windowStatus, type FinalResult, type Guess, type GuessKind, type WindowStatus } from "./rules.ts";
 import { getStore } from "./store.ts";
+import { getLineup, type Lineup } from "./lineup.ts";
 import { HISTORY, HISTORY_SEASON, HISTORY_THROUGH } from "./history.ts";
 import { leafs as leafsSide, opponent as oppSide } from "./nhl.ts";
 
@@ -75,6 +76,7 @@ export interface GameView {
   order: PlayerId[];
   turn: Record<GuessKind, PlayerId | null>;
   records: Record<string, string>;
+  lineup: Lineup | null;
 }
 
 function buildLines(
@@ -108,6 +110,7 @@ export async function getGameView(gameId: number, viewer: PlayerId | null): Prom
     getStarter(gameId),
     getRecords().catch(() => ({}) as Record<string, string>),
   ]);
+  const lineup = snap.state === "FUT" || snap.state === "PRE" ? await getLineup().catch(() => null) : null;
   const order = turnOrder(starter);
   let lines = buildLines(guesses, windows, result, viewer);
   if (result && Object.keys(guesses).length === 0) {
@@ -115,7 +118,7 @@ export async function getGameView(gameId: number, viewer: PlayerId | null): Prom
     if (hist) lines = hist.lines;
   }
   const turn = Object.fromEntries(KINDS.map((k) => [k, whoseTurn(order, roundOf(guesses, k))])) as Record<GuessKind, PlayerId | null>;
-  return { snap, windows, result, lines, order, turn, records };
+  return { snap, windows, result, lines, order, turn, records, lineup };
 }
 
 export interface ScoredGame {

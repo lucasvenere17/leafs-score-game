@@ -231,6 +231,7 @@ function Hero({ view }: { view: View }) {
               {fmtDate(s.startTimeUTC)} · Puck drop {fmtTime(s.startTimeUTC)}
             </span>
           </div>
+          <LineupBlock view={view} />
         </>
       ) : (
         <>
@@ -270,6 +271,82 @@ function Hero({ view }: { view: View }) {
         </div>
       )}
     </section>
+  );
+}
+
+function LineupBlock({ view }: { view: View }) {
+  const s = view.snap;
+  const us = leafs(s).abbrev;
+  const official = s.roster.filter((r) => r.teamAbbrev === us);
+  const confirmed = official.length >= 18;
+  const lu = view.lineup;
+  const mug = new Map(official.map((r) => [r.name.toLowerCase(), r]));
+  const Chip = ({ name }: { name: string }) => {
+    const r = mug.get(name.toLowerCase());
+    const last = name.split(" ").slice(1).join(" ") || name;
+    return (
+      <span className="lp">
+        {r?.headshot ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={r.headshot} alt="" loading="lazy" />
+        ) : (
+          <Jersey color="#00205b" stripe="#fff" text={r?.number ? String(r.number) : ""} />
+        )}
+        {last}
+      </span>
+    );
+  };
+  if (!lu && !confirmed)
+    return <p className="lineup-empty">Lineup shows here once it&apos;s out, usually after the morning skate.</p>;
+  return (
+    <details className="lineup" open>
+      <summary>
+        <span>Tonight&apos;s lineup</span>
+        <span className={`tag ${confirmed ? "final" : ""}`}>{confirmed ? "Confirmed" : "Projected"}</span>
+      </summary>
+      {lu ? (
+        <>
+          {lu.forwards.map((line, i) => (
+            <div className="line" key={`f${i}`}>
+              <span className="ln">F{i + 1}</span>
+              {line.map((p) => (
+                <Chip key={p.name} name={p.name} />
+              ))}
+            </div>
+          ))}
+          {lu.defense.map((pair, i) => (
+            <div className="line" key={`d${i}`}>
+              <span className="ln">D{i + 1}</span>
+              {pair.map((p) => (
+                <Chip key={p.name} name={p.name} />
+              ))}
+            </div>
+          ))}
+          {lu.goalies.length > 0 && (
+            <div className="line">
+              <span className="ln">G</span>
+              <Chip name={lu.goalies[0].name} />
+              {lu.goalies[1] && <span className="sm muted">backup {lu.goalies[1].name.split(" ").slice(1).join(" ")}</span>}
+            </div>
+          )}
+          <p className="sm muted" style={{ margin: "6px 0 0" }}>
+            Lines from Daily Faceoff{lu.source ? ` (via ${lu.source})` : ""}
+            {lu.updated ? `, updated ${fmtTime(lu.updated)}` : ""}.{confirmed ? " Game roster confirmed by the NHL." : ""}
+          </p>
+        </>
+      ) : (
+        ["F", "D", "G"].map((pos) => (
+          <div className="line" key={pos}>
+            <span className="ln">{pos}</span>
+            {official
+              .filter((r) => (pos === "F" ? !["D", "G"].includes(r.pos) : r.pos === pos))
+              .map((r) => (
+                <Chip key={r.playerId} name={r.name} />
+              ))}
+          </div>
+        ))
+      )}
+    </details>
   );
 }
 
