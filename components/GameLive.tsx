@@ -294,7 +294,10 @@ function LineupBlock({ view }: { view: View }) {
           <Jersey color="#00205b" stripe="#fff" text={r?.number ? String(r.number) : parts.map((w) => w[0]).join("")} />
         )}
         <span className="lpn">
-          <small>{parts[0]}</small>
+          <small>
+            {r?.number ? `#${r.number} ` : ""}
+            {parts[0]}
+          </small>
           {last}
         </span>
         {tag && <span className="lptag">{tag}</span>}
