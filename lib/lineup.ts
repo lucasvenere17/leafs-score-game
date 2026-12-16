@@ -12,6 +12,9 @@ export interface Lineup {
   forwards: LinePlayer[][];
   defense: LinePlayer[][];
   goalies: LinePlayer[];
+  powerPlay: LinePlayer[][];
+  penaltyKill: LinePlayer[][];
+  injuries: LinePlayer[];
   updated: string | null;
   source: string | null;
 }
@@ -66,7 +69,12 @@ export function parseLineup(html: string): Lineup | null {
   const lineup: Lineup = {
     forwards: groups("f", 4, ["lw", "c", "rw"]),
     defense: groups("d", 3, ["ld", "rd"]),
-    goalies: players.filter((p) => p.group.startsWith("g")).sort((a, b) => a.group.localeCompare(b.group)),
+    goalies: players
+      .filter((p) => /^g\d*$/.test(p.group) || /^g\d*$/.test(p.pos))
+      .sort((a, b) => (a.pos + a.group).localeCompare(b.pos + b.group)),
+    powerPlay: [1, 2].map((n) => players.filter((p) => new RegExp(`^(pp|powerplay)_?${n}$`).test(p.group))).filter((g) => g.length),
+    penaltyKill: [1, 2].map((n) => players.filter((p) => new RegExp(`^(pk|penaltykill)_?${n}$`).test(p.group))).filter((g) => g.length),
+    injuries: players.filter((p) => /^(ir|inj|injur|out)/.test(p.group)),
     updated: findKey(data, /^(updatedAt|lastUpdated|updated_at)$/),
     source: findKey(data, /^(sourceName|source)$/),
   };

@@ -281,21 +281,32 @@ function LineupBlock({ view }: { view: View }) {
   const confirmed = official.length >= 18;
   const lu = view.lineup;
   const mug = new Map(official.map((r) => [r.name.toLowerCase(), r]));
-  const Chip = ({ name }: { name: string }) => {
+  const Card = ({ name, tag }: { name: string; tag?: string }) => {
     const r = mug.get(name.toLowerCase());
-    const last = name.split(" ").slice(1).join(" ") || name;
+    const parts = name.split(" ");
+    const last = parts.slice(1).join(" ") || name;
     return (
-      <span className="lp">
+      <div className="lpc">
         {r?.headshot ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={r.headshot} alt="" loading="lazy" />
         ) : (
-          <Jersey color="#00205b" stripe="#fff" text={r?.number ? String(r.number) : ""} />
+          <Jersey color="#00205b" stripe="#fff" text={r?.number ? String(r.number) : parts.map((w) => w[0]).join("")} />
         )}
-        {last}
-      </span>
+        <span className="lpn">
+          <small>{parts[0]}</small>
+          {last}
+        </span>
+        {tag && <span className="lptag">{tag}</span>}
+      </div>
     );
   };
+  const Unit = ({ title, players }: { title: string; players: { name: string }[] }) => (
+    <div className="lu-unit">
+      <span className="ln">{title}</span>
+      <span className="sm">{players.map((p) => p.name.split(" ").slice(1).join(" ") || p.name).join(" · ")}</span>
+    </div>
+  );
   if (!lu && !confirmed)
     return <p className="lineup-empty">Lineup shows here once it&apos;s out, usually after the morning skate.</p>;
   return (
@@ -306,28 +317,48 @@ function LineupBlock({ view }: { view: View }) {
       </summary>
       {lu ? (
         <>
+          <div className="lu-sec">Forwards</div>
+          <div className="lu-head lu3">
+            <span>LW</span>
+            <span>C</span>
+            <span>RW</span>
+          </div>
           {lu.forwards.map((line, i) => (
-            <div className="line" key={`f${i}`}>
-              <span className="ln">F{i + 1}</span>
+            <div className="lu-row lu3" key={`f${i}`}>
               {line.map((p) => (
-                <Chip key={p.name} name={p.name} />
+                <Card key={p.name} name={p.name} />
               ))}
             </div>
           ))}
+          <div className="lu-sec">Defensive pairings</div>
           {lu.defense.map((pair, i) => (
-            <div className="line" key={`d${i}`}>
-              <span className="ln">D{i + 1}</span>
+            <div className="lu-row lu2" key={`d${i}`}>
               {pair.map((p) => (
-                <Chip key={p.name} name={p.name} />
+                <Card key={p.name} name={p.name} />
               ))}
             </div>
           ))}
           {lu.goalies.length > 0 && (
-            <div className="line">
-              <span className="ln">G</span>
-              <Chip name={lu.goalies[0].name} />
-              {lu.goalies[1] && <span className="sm muted">backup {lu.goalies[1].name.split(" ").slice(1).join(" ")}</span>}
-            </div>
+            <>
+              <div className="lu-sec">Goalies</div>
+              <div className="lu-row lu2">
+                {lu.goalies.slice(0, 2).map((g, i) => (
+                  <Card key={g.name} name={g.name} tag={i === 0 ? "Starter" : "Backup"} />
+                ))}
+              </div>
+            </>
+          )}
+          {(lu.powerPlay.length > 0 || lu.penaltyKill.length > 0 || lu.injuries.length > 0) && (
+            <details className="lu-more">
+              <summary>Special teams &amp; injuries</summary>
+              {lu.powerPlay.map((u, i) => (
+                <Unit key={`pp${i}`} title={`PP${i + 1}`} players={u} />
+              ))}
+              {lu.penaltyKill.map((u, i) => (
+                <Unit key={`pk${i}`} title={`PK${i + 1}`} players={u} />
+              ))}
+              {lu.injuries.length > 0 && <Unit title="IR" players={lu.injuries} />}
+            </details>
           )}
           <p className="sm muted" style={{ margin: "6px 0 0" }}>
             Lines from Daily Faceoff{lu.source ? ` (via ${lu.source})` : ""}
@@ -335,14 +366,16 @@ function LineupBlock({ view }: { view: View }) {
           </p>
         </>
       ) : (
-        ["F", "D", "G"].map((pos) => (
-          <div className="line" key={pos}>
-            <span className="ln">{pos}</span>
-            {official
-              .filter((r) => (pos === "F" ? !["D", "G"].includes(r.pos) : r.pos === pos))
-              .map((r) => (
-                <Chip key={r.playerId} name={r.name} />
-              ))}
+        (["Forwards", "Defense", "Goalies"] as const).map((sec) => (
+          <div key={sec}>
+            <div className="lu-sec">{sec}</div>
+            <div className="lu-row lu3">
+              {official
+                .filter((r) => (sec === "Forwards" ? !["D", "G"].includes(r.pos) : r.pos === sec[0]))
+                .map((r) => (
+                  <Card key={r.playerId} name={r.name} />
+                ))}
+            </div>
           </div>
         ))
       )}

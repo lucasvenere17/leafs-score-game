@@ -65,7 +65,12 @@ export default async function Leaderboard() {
   return (
     <>
       <div className="card">
-        <h2>Family standings</h2>
+        <div className="card-head">
+          <h2>Family standings</h2>
+          <Link href="/history" className="mini-btn">
+            🏆 League history
+          </Link>
+        </div>
         <div className="cup">
           <Pod i={1} />
           <Pod i={0} />
@@ -123,10 +128,6 @@ export default async function Leaderboard() {
           </tbody>
         </table>
       </div>
-
-      <Link href="/history" className="btn go" style={{ width: "100%", textAlign: "center" }}>
-        🏆 League history: all-time titles
-      </Link>
     </>
   );
 }
