@@ -234,6 +234,8 @@ select{padding:8px;border-radius:8px;border:1px solid var(--line);font-size:14px
 .lpc img,.lpc svg{width:46px;height:46px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.1)}
 .lpn{font-size:12px;font-weight:800;line-height:1.1;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .lpn small{display:block;font-weight:500;font-size:10px;color:var(--muted)}
+.lptag.starter{background:#1fa055;color:#fff}
+.lptag.backup{background:#d43c3c;color:#fff}
 .lptag{font-size:10px;font-weight:800;color:var(--navy,#00205b);background:var(--gold);border-radius:4px;padding:0 5px}
 .lu-more{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 .lu-more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--muted)}

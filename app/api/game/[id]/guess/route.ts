@@ -3,7 +3,7 @@ import { currentPlayer } from "@/lib/auth";
 import { ADMIN, isPlayer, playerName } from "@/lib/config";
 import { getGuesses, getStarter, roundOf, saveGuess } from "@/lib/game";
 import { getGame, isFinal } from "@/lib/nhl";
-import { KINDS, turnOrder, turnProblem, whoseTurn, windowStatus, type Guess, type GuessKind } from "@/lib/rules";
+import { KINDS, TIE_MESSAGE, turnOrder, turnProblem, whoseTurn, windowStatus, type Guess, type GuessKind } from "@/lib/rules";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +52,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     guess = { playerId: p.playerId, playerName: p.name, teamAbbrev: p.teamAbbrev, at, enteredBy };
   } else {
     if (!goals(body.leafs) || !goals(body.opp)) return bad("Enter a score for both teams.");
+    if (body.leafs === body.opp) return bad(TIE_MESSAGE);
     guess = { leafs: body.leafs, opp: body.opp, at, enteredBy };
   }
 

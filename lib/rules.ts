@@ -30,6 +30,9 @@ export interface Skip {
 export type Guess = (ScoreGuess | ScorerGuess | Skip) & { at: string; enteredBy?: string };
 export const isSkip = (g: Guess | undefined): g is Skip & { at: string } => !!g && "skipped" in g;
 
+export const TIE_MESSAGE = "Hockey games can't end in a tie. Pick a winner.";
+export const isTie = (g: { leafs: number; opp: number }) => g.leafs === g.opp;
+
 /* ---------- Turn order ---------- */
 
 /** Always Lucas, Connie, Marc (youngest to oldest), starting from this game's first guesser. */

@@ -106,7 +106,7 @@ export function parseYouTubeRss(xml: string): VideoItem[] {
   });
 }
 
-const PRESSER = /press|media availability|availability|post-?game|pre-?game|practice|berube|treliving|speaks|talks|reacts|morning skate/i;
+const PRESSER = /press|media availability|availability|post[- ]?game|pre[- ]?game|practice|morning skate|hiller|speaks|talks|reacts/i;
 
 export async function getLeafsVideos(): Promise<{ pressers: VideoItem[]; latest: VideoItem[] }> {
   const id = await leafsChannelId();

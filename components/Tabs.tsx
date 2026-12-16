@@ -5,9 +5,9 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/", label: "Tonight" },
   { href: "/schedule", label: "Schedule" },
-  { href: "/standings", label: "Standings" },
+  { href: "/leaderboard", label: "Family" },
+  { href: "/standings", label: "NHL" },
   { href: "/media", label: "Media" },
-  { href: "/leaderboard", label: "Points" },
 ];
 
 export default function Tabs() {

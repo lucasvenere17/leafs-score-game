@@ -300,7 +300,7 @@ function LineupBlock({ view }: { view: View }) {
           </small>
           {last}
         </span>
-        {tag && <span className="lptag">{tag}</span>}
+        {tag && <span className={`lptag ${tag.toLowerCase()}`}>{tag}</span>}
       </div>
     );
   };
@@ -596,6 +596,7 @@ function ScoreForm(props: {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const clash = props.taken?.find((t) => sameGuess(props.kind, t.guess, { leafs: l, opp: o, at: "" }));
+  const tie = l === o;
   const submit = async () => {
     setBusy(true);
     setMsg(null);
@@ -613,11 +614,12 @@ function ScoreForm(props: {
       <div className="form">
         <Stepper team={leafs(props.snap)} value={l} onChange={setL} />
         <Stepper team={opponent(props.snap)} value={o} onChange={setO} />
-        <button className="btn go" onClick={submit} disabled={busy || !!clash}>
+        <button className="btn go" onClick={submit} disabled={busy || !!clash || tie}>
           {props.current ? "Update" : "Submit"}
         </button>
       </div>
-      {clash && (
+      {tie && <p className="err">No ties in hockey. Pick a winner.</p>}
+      {clash && !tie && (
         <p className="err">
           {playerName(clash.by)} already took {l}-{o}. Pick another score.
         </p>

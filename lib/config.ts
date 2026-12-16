@@ -48,7 +48,7 @@ export const MEDIA = {
   /** Google News search for Leafs stories (TSN, Sportsnet, NHL.com, Toronto Star and more). */
   newsQuery: '"Maple Leafs"',
   /** The Leafs' YouTube channel handle (pressers, practice availability, highlights). */
-  leafsYouTube: "@MapleLeafs",
+  leafsYouTube: "@TorontoMapleLeafs",
   /** Optional: set the channel id directly if the handle lookup ever fails. */
   leafsYouTubeChannelId: "",
   /** Real Kyper & Bourne: weekdays 4-6 PM Toronto time. */

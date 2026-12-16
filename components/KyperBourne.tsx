@@ -29,12 +29,11 @@ export default function KyperBourne({ eps }: { eps: KBEpisodes | null }) {
     <section className={`kb ${live ? "on-air" : ""} ${live && ep ? "has-thumb" : ""}`}>
       <a className="kb-thumb" href={link} target="_blank" rel="noreferrer">
         <img src={live && ep ? ep.thumb : "/kyper-bourne.jpg"} alt="Real Kyper & Bourne" />
-        {live && <span className="kb-badge">● LIVE</span>}
       </a>
       <div className="kb-info">
         <b className="kb-title">Real Kyper &amp; Bourne</b>
         {!s ? null : live ? (
-          <span className="kb-live">● ON AIR NOW</span>
+          <span className="kb-live">● LIVE</span>
         ) : (
           <span className="sm">
             Next: {fmtDate(new Date(s.start).toISOString())}, {fmtTime(new Date(s.start).toISOString())}
