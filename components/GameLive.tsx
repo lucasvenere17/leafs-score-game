@@ -6,7 +6,8 @@ import type { GameView } from "@/lib/game";
 import { darkLogo, isFinal, isLive, leafs, opponent, type GameSnapshot, type RosterPlayer, type TeamSide } from "@/lib/nhl";
 import { isSkip, KIND_LABEL, KINDS, sameGuess, type Guess, type GuessKind, type ScoreGuess, type ScorerGuess, type WindowStatus } from "@/lib/rules";
 import { fmtDate, fmtTime, isToday, periodLabel } from "@/lib/format";
-import { FamilyAvatar, Jersey, MAPLE_LEAF } from "./Jersey";
+import { FamilyAvatar, Jersey } from "./Jersey";
+import GoalFx, { type GoalInfo } from "./GoalFx";
 
 type View = GameView & { me: PlayerId | null };
 type Taken = { by: PlayerId; guess: Guess }[];
@@ -47,7 +48,7 @@ async function postGuess(gameId: number, body: object) {
 export default function GameLive({ gameId, initial }: { gameId: number; initial: View }) {
   const [view, setView] = useState<View>(initial);
   const [error, setError] = useState<string | null>(null);
-  const [goal, setGoal] = useState<string | null>(null);
+  const [goal, setGoal] = useState<GoalInfo | null>(null);
   const prevLeafs = useRef<number | null>(leafs(initial.snap).score);
   const s = view.snap;
   const live = isLive(s.state);
@@ -60,9 +61,12 @@ export default function GameLive({ gameId, initial }: { gameId: number; initial:
       if (!r.ok) throw new Error(j.error);
       const now = leafs(j.snap).score;
       if (prevLeafs.current != null && now != null && now > prevLeafs.current) {
-        const g = [...j.snap.goals].reverse().find((x) => x.teamAbbrev === leafs(j.snap).abbrev);
-        setGoal(g?.name ?? "");
-        setTimeout(() => setGoal(null), 2800);
+        const L = leafs(j.snap);
+        const O = opponent(j.snap);
+        const g = [...j.snap.goals].reverse().find((x) => x.teamAbbrev === L.abbrev);
+        const r = g ? j.snap.roster.find((p) => p.playerId === g.playerId) : undefined;
+        setGoal({ scorer: g?.name ?? "", number: r?.number ?? null, headshot: r?.headshot || null, leafs: now, opp: O.score ?? 0, oppAbbrev: O.abbrev });
+        setTimeout(() => setGoal(null), 5300);
       }
       prevLeafs.current = now;
       setView(j);
@@ -184,7 +188,7 @@ export default function GameLive({ gameId, initial }: { gameId: number; initial:
       </div>
 
       {final && view.me === ADMIN && <Backfill gameId={gameId} snap={s} onSaved={refresh} />}
-      {goal !== null && <GoalFx scorer={goal} />}
+      {goal !== null && <GoalFx g={goal} onDone={() => setGoal(null)} />}
     </>
   );
 }
@@ -435,22 +439,6 @@ function Countdown({ to }: { to: string }) {
   );
 }
 
-function GoalFx({ scorer }: { scorer: string }) {
-  return (
-    <div className="goalfx on" aria-live="polite">
-      {Array.from({ length: 14 }, (_, i) => (
-        <svg key={i} className="lf" viewBox="0 0 100 100" style={{ left: `${(i * 7.3 + 3) % 96}%`, animationDelay: `${(i % 5) * 0.18}s` }}>
-          <path fill="#fff" d={MAPLE_LEAF} />
-        </svg>
-      ))}
-      <div>
-        <h1>GOAL!</h1>
-        <p>{scorer}</p>
-        <div className="gl">GO LEAFS GO</div>
-      </div>
-    </div>
-  );
-}
 
 /* ---------- Turn order ---------- */
 

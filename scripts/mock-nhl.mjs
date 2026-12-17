@@ -23,12 +23,12 @@ const past = [
 
 function roster() {
   const names = [
-    [8479318, "Auston", "Matthews", 34, "C", TOR], [8478483, "Mitch", "Marner", 16, "R", TOR], [8477939, "William", "Nylander", 88, "R", TOR],
+    [8479318, "Auston", "Matthews", 34, "C", TOR], [8475166, "John", "Tavares", 91, "C", TOR], [8477939, "William", "Nylander", 88, "R", TOR],
     [8480801, "Morgan", "Rielly", 44, "D", TOR], [8479361, "Joseph", "Woll", 60, "G", TOR],
     [8477956, "David", "Pastrnak", 88, "R", BOS], [8478443, "Brad", "Marchand", 63, "L", BOS], [8476792, "Charlie", "McAvoy", 73, "D", BOS],
     [8477493, "Nick", "Suzuki", 14, "C", MTL], [8481540, "Cole", "Caufield", 22, "R", MTL],
   ];
-  return names.map(([playerId, f, l, n, pos, t]) => ({ teamId: t.id, playerId, firstName: { default: f }, lastName: { default: l }, sweaterNumber: n, positionCode: pos }));
+  return names.map(([playerId, f, l, n, pos, t]) => ({ teamId: t.id, playerId, firstName: { default: f }, lastName: { default: l }, sweaterNumber: n, positionCode: pos, headshot: `https://assets.nhle.com/mugs/nhl/20262027/${t.abbrev}/${playerId}.png` }));
 }
 
 function goal(period, type, playerId, team) {
@@ -41,11 +41,12 @@ function liveState() {
     p1: { st: "LIVE", n: 1, t: "REG", int: false, sec: 600, h: 1, a: 0, goals: [goal(1, "REG", 8479318, TOR)] },
     int2: { st: "LIVE", n: 2, t: "REG", int: true, sec: 0, h: 1, a: 1, goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS)] },
     p3: { st: "LIVE", n: 3, t: "REG", int: false, sec: 400, h: 1, a: 1, goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS)] },
+    p3goal: { st: "LIVE", n: 3, t: "REG", int: false, sec: 300, h: 2, a: 1, goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS), goal(3, "REG", 8479318, TOR)] },
     endreg: { st: "LIVE", n: 3, t: "REG", int: true, sec: 0, h: 1, a: 1, goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS)] },
     ot: { st: "LIVE", n: 4, t: "OT", int: false, sec: 280, h: 1, a: 1, goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS)] },
-    otgoal: { st: "FINAL", n: 4, t: "OT", int: false, sec: 150, h: 2, a: 1, lp: "OT", goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS), goal(4, "OT", 8478483, TOR)] },
-    final: { st: "OFF", n: 4, t: "OT", int: false, sec: 150, h: 2, a: 1, lp: "OT", goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS), goal(4, "OT", 8478483, TOR)] },
-    finalso: { st: "OFF", n: 5, t: "SO", int: false, sec: 0, h: 2, a: 1, lp: "SO", goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS), goal(5, "SO", 8478483, TOR)] },
+    otgoal: { st: "FINAL", n: 4, t: "OT", int: false, sec: 150, h: 2, a: 1, lp: "OT", goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS), goal(4, "OT", 8475166, TOR)] },
+    final: { st: "OFF", n: 4, t: "OT", int: false, sec: 150, h: 2, a: 1, lp: "OT", goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS), goal(4, "OT", 8475166, TOR)] },
+    finalso: { st: "OFF", n: 5, t: "SO", int: false, sec: 0, h: 2, a: 1, lp: "SO", goals: [goal(1, "REG", 8479318, TOR), goal(2, "REG", 8477956, BOS), goal(5, "SO", 8475166, TOR)] },
   }[phase];
   return p;
 }

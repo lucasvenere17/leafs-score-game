@@ -299,3 +299,50 @@ select{padding:8px;border-radius:8px;border:1px solid var(--line);font-size:14px
 .notify-row{display:flex;gap:12px;align-items:flex-start}.notify-row p{margin:4px 0 0}
 .notify-bell{font-size:26px;line-height:1}
 .notify-btns{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+/* ---------- goal celebration v2 ---------- */
+.gfx{position:fixed;inset:0;z-index:80;overflow:hidden;display:grid;place-items:center;cursor:pointer;
+  background:radial-gradient(ellipse at 50% 45%,#0b3a8f 0%,#00205b 45%,#000a1e 100%);animation:gfxIn .12s,gfxOut .6s 4.6s forwards,gfxShake .5s .1s}
+.gfx-beams{position:absolute;left:50%;top:-10%;width:220vmax;height:220vmax;margin-left:-110vmax;
+  background:repeating-conic-gradient(from 0deg,rgba(255,40,40,.32) 0 7deg,transparent 7deg 30deg);
+  mask:radial-gradient(circle,#000 0,#000 30%,transparent 62%);-webkit-mask:radial-gradient(circle,#000 0,#000 30%,transparent 62%);
+  animation:gfxSpin 1.6s linear infinite,gfxRed .45s steps(2) infinite}
+.gfx-light{position:absolute;top:-34px;left:50%;width:120px;height:70px;margin-left:-60px;border-radius:0 0 60px 60px;
+  background:radial-gradient(circle at 50% 30%,#fff 0,#ff6b6b 20%,#e00 55%,#7a0000 100%);box-shadow:0 0 60px 30px rgba(255,30,30,.75);animation:gfxBlink .45s steps(2) infinite}
+.gfx-flash{position:absolute;inset:0;background:#fff;opacity:0;animation:gfxFlash .5s ease-out}
+.gfx-burst{position:absolute;left:50%;top:44%;width:0;height:0}
+.gfx-burst span{position:absolute;width:4px;height:46px;margin:-23px -2px;border-radius:4px;background:linear-gradient(#fff,#ffd84d 60%,transparent);
+  transform:rotate(var(--a)) translateY(0);opacity:0;animation:gfxRay .9s var(--d) ease-out forwards}
+.gfx-leaf{position:absolute;left:50%;top:44%;width:34px;height:34px;margin:-17px;opacity:0;animation:gfxLeaf 3.6s ease-out forwards}
+.gfx-stage{position:relative;text-align:center;width:min(420px,92vw)}
+.gfx-stripe{position:absolute;left:-30vw;right:-30vw;top:18px;height:120px;transform:skewY(-6deg) scaleX(0);
+  background:linear-gradient(#fff 0 14%,transparent 14% 22%,#fff 22% 30%,transparent 30%),linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);
+  opacity:.18;animation:gfxWipe .5s .45s cubic-bezier(.2,.9,.2,1) forwards}
+.gfx-word{position:relative;margin:0;font-family:var(--font-score),Teko,sans-serif;font-size:clamp(110px,34vw,190px);line-height:.85;letter-spacing:.02em;color:#fff;
+  -webkit-text-stroke:3px #ffd84d;text-shadow:0 6px 0 #001a4a,0 0 40px rgba(120,170,255,.9),0 0 90px rgba(255,40,40,.6);transform:skewX(-8deg)}
+.gfx-word span{display:inline-block;opacity:0;animation:gfxSlam .42s cubic-bezier(.2,1.6,.4,1) forwards}
+.gfx-card{display:flex;align-items:center;gap:12px;margin:14px auto 0;width:max-content;max-width:100%;padding:8px 18px 8px 8px;border-radius:999px;
+  background:linear-gradient(90deg,#fff,#dfe8ff);color:#00205b;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;transform:translateY(30px);animation:gfxUp .5s 1s cubic-bezier(.2,1.3,.4,1) forwards}
+.gfx-card img,.gfx-num{width:58px;height:58px;border-radius:50%;background:#00205b;object-fit:cover;object-position:top;border:3px solid #00205b}
+.gfx-num{display:grid;place-items:center;color:#fff;font:700 26px var(--font-score),Teko,sans-serif}
+.gfx-card small{display:block;text-align:left;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#4b5f8a}
+.gfx-card b{display:block;text-align:left;font-family:var(--font-display),Oswald,sans-serif;font-size:24px;line-height:1.05;text-transform:uppercase}
+.gfx-card b em{font-style:normal;color:#00205b}
+.gfx-score{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:16px;font-family:var(--font-score),Teko,sans-serif;font-size:44px;line-height:1;color:#fff;opacity:0;animation:gfxUp .4s 1.45s forwards}
+.gfx-score>span:first-child,.gfx-score>span:last-child{font-size:24px;color:var(--muted);letter-spacing:.1em}
+.gfx-flip{position:relative;display:inline-block;height:44px;overflow:hidden;color:#ffd84d}
+.gfx-flip i{display:block;font-style:normal;height:44px;animation:gfxRoll .45s 2s cubic-bezier(.3,1.5,.5,1) forwards}
+.gfx-glg{margin-top:12px;font-weight:900;letter-spacing:.45em;font-size:14px;color:#ffd84d;opacity:0;animation:gfxUp .4s 1.8s forwards,gfxPulse .8s 2.2s infinite}
+@keyframes gfxIn{from{opacity:0}}
+@keyframes gfxOut{to{opacity:0;visibility:hidden}}
+@keyframes gfxShake{0%,100%{transform:none}20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,-3px)}80%{transform:translate(4px,3px)}}
+@keyframes gfxSpin{to{transform:rotate(360deg)}}
+@keyframes gfxRed{50%{opacity:.55}}
+@keyframes gfxBlink{50%{filter:brightness(.55);box-shadow:0 0 30px 10px rgba(255,30,30,.4)}}
+@keyframes gfxFlash{0%{opacity:.95}100%{opacity:0}}
+@keyframes gfxRay{0%{opacity:1;transform:rotate(var(--a)) translateY(-20px) scaleY(.4)}100%{opacity:0;transform:rotate(var(--a)) translateY(-46vmin) scaleY(1.4)}}
+@keyframes gfxLeaf{0%{opacity:1;transform:translate(0,0) rotate(0) scale(.3)}30%{opacity:1;transform:translate(calc(var(--x)*.4),var(--y)) rotate(calc(var(--r)*.35)) scale(var(--s))}100%{opacity:0;transform:translate(var(--x),75vh) rotate(var(--r)) scale(var(--s))}}
+@keyframes gfxWipe{to{transform:skewY(-6deg) scaleX(1)}}
+@keyframes gfxSlam{0%{opacity:0;transform:scale(3.2) translateY(-20px);filter:blur(8px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes gfxUp{to{opacity:1;transform:none}}
+@keyframes gfxRoll{to{transform:translateY(-44px)}}
+@keyframes gfxPulse{50%{opacity:.45}}
