@@ -1,6 +1,6 @@
 // Pure rules for which push notifications a game should send right now.
 // The sender keeps a set of keys already sent per game, so each notification goes out once.
-import { PLAYERS, type PlayerId } from "./config.ts";
+import { PLAYERS, TIME_ZONE, type PlayerId } from "./config.ts";
 import { isFinal, leafs, opponent, type GameSnapshot } from "./nhl.ts";
 import { KIND_LABEL, type GuessKind, type WindowStatus } from "./rules.ts";
 
@@ -26,6 +26,27 @@ export interface Push {
   url: string;
   /** Other keys this push makes redundant (marked as sent too). */
   covers?: string[];
+}
+
+/** The first "your turn" of a game day goes out at 5:00 PM Toronto time (earlier only for a matinee). */
+export const FIRST_ALERT_HOUR = 17;
+
+/** UTC ms of `hour`:00 in Toronto on the Toronto calendar day of `iso`. */
+export function torontoHourOn(iso: string, hour: number): number {
+  const d = new Date(iso);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value]),
+  );
+  const guess = Date.UTC(+parts.year, +parts.month - 1, +parts.day, hour);
+  // Toronto's offset from UTC at that moment (handles daylight saving).
+  const tz = new Date(new Intl.DateTimeFormat("en-US", { timeZone: TIME_ZONE, hour12: false, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).format(guess) + " UTC");
+  return guess - (tz.getTime() - guess);
+}
+
+export function firstAlertAt(startIso: string): number {
+  return Math.min(torontoHourOn(startIso, FIRST_ALERT_HOUR), Date.parse(startIso) - 2 * 3600_000);
 }
 
 const name = (id: PlayerId) => PLAYERS.find((p) => p.id === id)?.name ?? id;
@@ -72,7 +93,7 @@ export function planPushes(i: PlanInput): Push[] {
         title: "5 minutes to puck drop!",
         body: `Lock in your 1st period score now ${matchup}. Everyone's waiting on you.`,
         url,
-        covers: [`remind15:pre:${pre}`, `turn:pre:${pre}`],
+        covers: [`remind15:pre:${pre}`, `turn:pre:${pre}`, `gameday:pre:${pre}`],
       });
     } else if (mins <= 15) {
       out.push({
@@ -81,11 +102,12 @@ export function planPushes(i: PlanInput): Push[] {
         title: "15 minutes to puck drop",
         body: `It's your turn to lock in your 1st period score ${matchup}.`,
         url,
-        covers: [`turn:pre:${pre}`],
+        covers: [`turn:pre:${pre}`, `gameday:pre:${pre}`],
       });
-    } else {
+    } else if (prevDone || i.now >= firstAlertAt(s.startTimeUTC)) {
+      // First person: 5 PM on game day. Everyone after: as soon as the person before them locks in.
       out.push({
-        key: `turn:pre:${pre}`,
+        key: prevDone ? `turn:pre:${pre}` : `gameday:pre:${pre}`,
         to: [pre],
         title: "Your turn: 1st period score",
         body: `${prevDone ? `${name(prev)} locked in. ` : ""}Make your pick for ${matchup}.`,
