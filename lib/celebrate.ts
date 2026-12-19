@@ -10,8 +10,11 @@ export interface Celebration {
   opp: string;
   leafsHome: boolean;
   final: string; // e.g. "4-2 OT" (Leafs first)
+  leafsScore: number;
+  oppScore: number;
+  lastPeriodType: string;
   total: number;
-  items: { kind: GuessKind; label: string; pts: number; guess: string }[];
+  items: { kind: GuessKind; label: string; pts: number; guess: string; score?: { leafs: number; opp: number } }[];
 }
 
 const seenKey = (p: PlayerId) => `seen:${p}`;
@@ -43,13 +46,20 @@ export async function unseenPoints(player: PlayerId): Promise<Celebration[]> {
       opp: r.oppAbbrev,
       leafsHome: r.leafsHome,
       final: `${r.leafsScore}-${r.oppScore}${r.lastPeriodType !== "REG" ? ` ${r.lastPeriodType}` : ""}`,
+      leafsScore: r.leafsScore,
+      oppScore: r.oppScore,
+      lastPeriodType: r.lastPeriodType,
       total: line.total,
       items: KINDS.filter((k) => (line.points[k] ?? 0) > 0).map((k) => {
         const gs = line.guesses[k];
         let guess = "";
-        if (gs && gs !== "hidden" && "leafs" in gs) guess = `${gs.leafs}-${gs.opp}`;
+        let score: { leafs: number; opp: number } | undefined;
+        if (gs && gs !== "hidden" && "leafs" in gs) {
+          guess = `${gs.leafs}-${gs.opp}`;
+          score = { leafs: gs.leafs, opp: gs.opp };
+        }
         else if (gs && gs !== "hidden" && "playerName" in gs) guess = gs.playerName;
-        return { kind: k, label: KIND_LABEL[k], pts: line.points[k]!, guess };
+        return { kind: k, label: KIND_LABEL[k], pts: line.points[k]!, guess, score };
       }),
     });
   }

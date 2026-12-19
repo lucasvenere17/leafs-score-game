@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ScrollToNext from "@/components/ScrollToNext";
 import TvLogos from "@/components/TvLogos";
+import ScoreLine from "@/components/ScoreLine";
 import { FamilyAvatar } from "@/components/Jersey";
 import { playerName } from "@/lib/config";
 import { fmtDate, fmtMonth, fmtTime } from "@/lib/format";
@@ -56,13 +57,11 @@ export default async function Schedule() {
               </div>
               <div className="res">
                 {live && (
-                  <span>
-                    {L.score}-{O.score}
-                  </span>
+                  <ScoreLine leafs={L.score ?? 0} opp={O.score ?? 0} oppAbbrev={O.abbrev} />
                 )}
                 {o && (
                   <>
-                    <span className={o.cls}>{o.label}</span> {L.score}-{O.score}
+                    <span className={o.cls}>{o.label}</span> <ScoreLine leafs={L.score ?? 0} opp={O.score ?? 0} oppAbbrev={O.abbrev} />
                     <span className="sm muted">{suffix(g.lastPeriodType)}</span>
                   </>
                 )}

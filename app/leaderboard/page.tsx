@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ScoreLine from "@/components/ScoreLine";
 import { FamilyAvatar } from "@/components/Jersey";
 import { PLAYERS, playerName, type PlayerId } from "@/lib/config";
 import { fmtDate } from "@/lib/format";
@@ -16,7 +17,7 @@ export default async function Leaderboard() {
     PlayerId,
     { total: number } & Record<GuessKind, number>
   >;
-  const log: { date: string; gameId: number; vs: string; player: PlayerId; kind: GuessKind; pts: number; detail: string }[] = [];
+  const log: { date: string; gameId: number; vs: string; player: PlayerId; kind: GuessKind; pts: number; detail: React.ReactNode }[] = [];
   for (const g of games) {
     for (const l of g.lines) {
       for (const k of KINDS) {
@@ -31,7 +32,7 @@ export default async function Leaderboard() {
             ? ""
           : k === "ot"
             ? (guess as ScorerGuess).playerName
-            : `${(guess as ScoreGuess).leafs}-${(guess as ScoreGuess).opp}`;
+            : <ScoreLine leafs={(guess as ScoreGuess).leafs} opp={(guess as ScoreGuess).opp} oppAbbrev={g.result.oppAbbrev} />;
         log.push({
           date: g.result.startTimeUTC,
           gameId: g.result.gameId,

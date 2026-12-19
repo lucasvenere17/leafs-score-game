@@ -8,17 +8,18 @@ import { isSkip, KIND_LABEL, KINDS, sameGuess, type Guess, type GuessKind, type 
 import { fmtDate, fmtTime, isToday, periodLabel } from "@/lib/format";
 import { FamilyAvatar, Jersey } from "./Jersey";
 import GoalFx, { type GoalInfo } from "./GoalFx";
+import ScoreLine from "./ScoreLine";
 
 type View = GameView & { me: PlayerId | null };
 type Taken = { by: PlayerId; guess: Guess }[];
 
-const fmtGuess = (k: GuessKind, g: Guess | "hidden" | undefined) => {
+const fmtGuess = (k: GuessKind, g: Guess | "hidden" | undefined, oppAbbrev: string): React.ReactNode => {
   if (!g) return "—";
   if (g === "hidden") return "🔒 in";
   if (isSkip(g)) return "Skipped";
   if (k === "ot") return (g as ScorerGuess).playerName;
   const sg = g as ScoreGuess;
-  return `${sg.leafs}-${sg.opp}`;
+  return <ScoreLine leafs={sg.leafs} opp={sg.opp} oppAbbrev={oppAbbrev} />;
 };
 
 const WINDOW_TEXT: Record<GuessKind, Partial<Record<WindowStatus, string>>> = {
@@ -126,7 +127,7 @@ export default function GameLive({ gameId, initial }: { gameId: number; initial:
               {st !== "upcoming" && <TurnBar view={view} kind={k} open={st === "open"} gameId={gameId} onSaved={refresh} />}
               {my && !isSkip(my) && (
                 <p className="sm" style={{ margin: "0 0 8px" }}>
-                  Your guess: <b>{fmtGuess(k, my)}</b>
+                  Your guess: <b>{fmtGuess(k, my, opponent(s).abbrev)}</b>
                 </p>
               )}
               {st === "open" &&
@@ -165,7 +166,7 @@ export default function GameLive({ gameId, initial }: { gameId: number; initial:
                   </td>
                   {KINDS.map((k) => (
                     <td key={k} className={l.points[k] ? "hit" : ""}>
-                      {l.guesses[k] ? fmtGuess(k, l.guesses[k]) : l.points[k] ? l.notes?.[k] || "✓" : "—"}
+                      {l.guesses[k] ? fmtGuess(k, l.guesses[k], opponent(s).abbrev) : l.points[k] ? l.notes?.[k] || "✓" : "—"}
                       {l.points[k] ? ` +${l.points[k]}` : ""}
                     </td>
                   ))}
@@ -585,23 +586,31 @@ function ScoreForm(props: {
         </button>
       </div>
       {confirming && (
-        <ConfirmLock what={`${leafs(props.snap).abbrev} ${l}, ${opponent(props.snap).abbrev} ${o}`} onYes={submit} onNo={() => setConfirming(false)} />
+        <ConfirmLock what={<ScoreLine leafs={l} opp={o} oppAbbrev={opponent(props.snap).abbrev} />} onYes={submit} onNo={() => setConfirming(false)} />
       )}
       {tie && <p className="err">No ties in hockey. Pick a winner.</p>}
       {clash && !tie && (
         <p className="err">
-          {playerName(clash.by)} already took {l}-{o}. Pick another score.
+          {playerName(clash.by)} already took <ScoreLine leafs={l} opp={o} oppAbbrev={opponent(props.snap).abbrev} />. Pick another score.
         </p>
       )}
       {!!props.taken?.length && (
-        <p className="taken">Taken: {props.taken.map((t) => `${fmtGuess(props.kind, t.guess)} (${playerName(t.by)})`).join(", ")}</p>
+        <p className="taken">
+          Taken:{" "}
+          {props.taken.map((t, i) => (
+            <span key={t.by}>
+              {i > 0 && ", "}
+              {fmtGuess(props.kind, t.guess, opponent(props.snap).abbrev)} ({playerName(t.by)})
+            </span>
+          ))}
+        </p>
       )}
       {msg && <p className={msg.ok ? "ok" : "err"}>{msg.text}</p>}
     </>
   );
 }
 
-function ConfirmLock({ what, noun = "score", onYes, onNo }: { what: string; noun?: string; onYes: () => void; onNo: () => void }) {
+function ConfirmLock({ what, noun = "score", onYes, onNo }: { what: React.ReactNode; noun?: string; onYes: () => void; onNo: () => void }) {
   return (
     <div className="modal-bg" role="dialog" aria-modal="true" onClick={onNo}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>

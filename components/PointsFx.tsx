@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { playerName } from "@/lib/config";
 import type { Celebration } from "@/lib/celebrate";
 import { FamilyAvatar, MAPLE_LEAF } from "./Jersey";
+import ScoreLine from "./ScoreLine";
 
 const CHEERS = ["Nailed it", "Called it", "Sniper", "Beauty", "What a call"];
 
@@ -61,14 +62,26 @@ export default function PointsFx({ me, demo }: { me: string; demo?: Celebration[
             <li key={it.kind}>
               <span>
                 {it.label}
-                {it.guess && <b> · {it.guess}</b>}
+                {it.score ? (
+                  <b>
+                    {" · "}
+                    <ScoreLine leafs={it.score.leafs} opp={it.score.opp} oppAbbrev={c.opp} />
+                  </b>
+                ) : (
+                  it.guess && <b> · {it.guess}</b>
+                )}
               </span>
               <em>+{it.pts}</em>
             </li>
           ))}
         </ul>
         <p className="ptsfx-game">
-          {c.leafsHome ? "vs" : "@"} {c.opp} · {date} · Final {c.final}
+          {c.leafsHome ? "vs" : "@"} {c.opp} · {date} · Final{" "}
+          {c.leafsScore != null ? (
+            <ScoreLine leafs={c.leafsScore} opp={c.oppScore} oppAbbrev={c.opp} suffix={c.lastPeriodType !== "REG" ? c.lastPeriodType : undefined} />
+          ) : (
+            c.final
+          )}
         </p>
         <button className="btn go" onClick={done}>
           {queue.length > 1 ? "Next ›" : "Let's go!"}
