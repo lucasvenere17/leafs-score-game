@@ -39,15 +39,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   // On a finished game, only the admin can enter (backfill) guesses, for anyone.
   const player = body.player ?? me;
   if (!isPlayer(player)) return bad("Unknown player.");
-  if (final) {
-    if (me !== ADMIN || !body.backfill) return bad("This game is over.", 409);
+  // Admin override: enter or fix anyone's guess at any time (late family members, corrections).
+  const admin = me === ADMIN && !!body.backfill;
+  if (admin) {
+    // no window or turn checks
+  } else if (final) {
+    return bad("This game is over.", 409);
   } else {
     if (player !== me) return bad("You can only guess for yourself.", 403);
     if (windowStatus(kind, snap) !== "open") return bad("This guess window is closed.", 409);
   }
 
   let guess: Guess;
-  const enteredBy = final ? me : undefined;
+  const enteredBy = admin ? me : undefined;
   if (kind === "ot") {
     const p = snap.roster.find((r) => r.playerId === Number(body.playerId));
     if (!p) return bad("Pick a player from tonight's lineup.");
@@ -58,7 +62,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     guess = { leafs: body.leafs, opp: body.opp, at, enteredBy };
   }
 
-  if (!final) {
+  if (!admin) {
     const order = turnOrder(await getStarter(gameId));
     const problem = turnProblem(kind, player, guess, order, roundOf(await getGuesses(gameId), kind));
     if (problem) return bad(problem, 409);

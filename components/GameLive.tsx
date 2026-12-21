@@ -188,7 +188,7 @@ export default function GameLive({ gameId, initial }: { gameId: number; initial:
         )}
       </div>
 
-      {final && view.me === ADMIN && <Backfill gameId={gameId} snap={s} onSaved={refresh} />}
+      {view.me === ADMIN && <Backfill gameId={gameId} snap={s} final={final} onSaved={refresh} />}
       {goal !== null && <GoalFx g={goal} onDone={() => setGoal(null)} />}
     </>
   );
@@ -713,15 +713,16 @@ function ScorerForm(props: {
   );
 }
 
-function Backfill({ gameId, snap, onSaved }: { gameId: number; snap: GameSnapshot; onSaved: () => void }) {
+function Backfill({ gameId, snap, final, onSaved }: { gameId: number; snap: GameSnapshot; final: boolean; onSaved: () => void }) {
   const [player, setPlayer] = useState<PlayerId>(PLAYERS[0].id);
   const [kind, setKind] = useState<GuessKind>("pre");
   const hadOT = snap.lastPeriodType === "OT" || snap.lastPeriodType === "SO";
   return (
     <div className="card">
-      <h2>Enter past guesses</h2>
+      <h2>Admin: enter or fix guesses</h2>
       <p className="muted sm" style={{ marginTop: 0 }}>
-        Admin only. Use this to backfill guesses from the group chat.
+        Only you see this. Enter or change anyone&apos;s guess at any time, even after a round has locked or the game is over. Points update on
+        their own.
       </p>
       <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
         <select value={player} onChange={(e) => setPlayer(e.target.value as PlayerId)}>
@@ -732,7 +733,7 @@ function Backfill({ gameId, snap, onSaved }: { gameId: number; snap: GameSnapsho
           ))}
         </select>
         <select value={kind} onChange={(e) => setKind(e.target.value as GuessKind)}>
-          {KINDS.filter((k) => k !== "ot" || hadOT).map((k) => (
+          {KINDS.filter((k) => k !== "ot" || hadOT || !final).map((k) => (
             <option key={k} value={k}>
               {KIND_LABEL[k]}
             </option>
